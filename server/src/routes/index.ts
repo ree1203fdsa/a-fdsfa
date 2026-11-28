@@ -1,3 +1,4 @@
+import { guildsRouter } from './guilds.ts'
 import { Router } from 'express'
 import { startOfKstMonth, nextKstMidnight } from '../../../shared/progression.ts'
 import { requireUser } from '../auth.ts'
@@ -25,6 +26,7 @@ apiRouter.use('/mail', mailRouter)
 apiRouter.use('/me', meRouter)
 apiRouter.use('/profile', profileRouter)
 apiRouter.use('/friends', friendsRouter)
+apiRouter.use('/guilds', guildsRouter)
 apiRouter.use('/blocks', blocksRouter)
 apiRouter.use('/ranking', rankingRouter)
 apiRouter.use('/codex', codexRouter)

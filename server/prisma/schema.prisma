@@ -43,6 +43,8 @@ model User {
   deletedAt        DateTime?
 
   sessions          Session[]
+  guildMember       GuildMember?
+  guildMessages     GuildMessage[]
   loginHistory      LoginHistory[]
   weapons           Weapon[]
   drafts            WeaponDraft[]
@@ -583,4 +585,42 @@ model RankingSnapshot {
   rank   Int
 
   @@unique([board, date, userId])
+}
+
+// ── 길드 ──
+model Guild {
+  id          Int            @id @default(autoincrement())
+  name        String         @unique
+  emblem      String         @default("🛡️")
+  color       String         @default("#2e86ff")
+  description String         @default("")
+  leaderId    Int
+  joinOpen    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  members     GuildMember[]
+  messages    GuildMessage[]
+}
+
+model GuildMember {
+  id       Int      @id @default(autoincrement())
+  guildId  Int
+  userId   Int      @unique
+  role     String   @default("MEMBER")
+  joinedAt DateTime @default(now())
+  guild    Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+model GuildMessage {
+  id        Int      @id @default(autoincrement())
+  guildId   Int
+  userId    Int
+  text      String
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, createdAt])
 }
