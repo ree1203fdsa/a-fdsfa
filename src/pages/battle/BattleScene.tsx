@@ -1,4 +1,4 @@
-import { Html } from '@react-three/drei'
+import { Html, Sparkles } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three'
@@ -64,6 +64,9 @@ function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
   return (
     <group ref={group}>
       <Character look={look} poseRef={pose} rightHand={weapon && <primitive object={weapon.group} rotation={ranged ? [Math.PI, 0, 0] : [Math.PI / 2 + 0.55, 0, -0.5]} />} />
+      {(info.weapon.level ?? 1) >= 3 && (
+        <Sparkles count={8 + (info.weapon.level ?? 1) * 4} scale={[1.2, 1.4, 1.2]} position={[0.45, 1.2, 0.3]} size={(info.weapon.level ?? 1) * 1.5} speed={0.6} color={(info.weapon.level ?? 1) >= 5 ? '#ffd23f' : '#9fe0ff'} />
+      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.5, 0.62, 24]} />
         <meshBasicMaterial color={TEAM_COLOR[info.team]} transparent opacity={isMe ? 1 : 0.7} />

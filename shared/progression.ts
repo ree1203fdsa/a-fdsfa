@@ -119,3 +119,20 @@ export function previousKstDateKey(key: string): string {
   d.setUTCDate(d.getUTCDate() - 1)
   return d.toISOString().slice(0, 10)
 }
+
+// ── 무기 강화: weapons level up by being used in battle ──
+export const WEAPON_LEVEL_XP = [0, 100, 250, 450, 700] as const
+export const WEAPON_MAX_LEVEL = WEAPON_LEVEL_XP.length
+
+export function weaponLevel(xp: number) {
+  let level = 1
+  for (let i = 0; i < WEAPON_LEVEL_XP.length; i++) if (xp >= WEAPON_LEVEL_XP[i]) level = i + 1
+  const next = WEAPON_LEVEL_XP[level] ?? null
+  return { level, into: xp - WEAPON_LEVEL_XP[level - 1], need: next === null ? null : next - WEAPON_LEVEL_XP[level - 1] }
+}
+
+/** Attack and defense bonus for a weapon level (+3% per level above 1). */
+export const weaponLevelBonus = (level: number) => 1 + 0.03 * (Math.max(1, Math.min(WEAPON_MAX_LEVEL, level)) - 1)
+
+/** Weapon XP for one battle. */
+export const weaponXpFor = (outcome: 'WIN' | 'LOSS' | 'DRAW') => (outcome === 'WIN' ? 40 : outcome === 'DRAW' ? 30 : 25)

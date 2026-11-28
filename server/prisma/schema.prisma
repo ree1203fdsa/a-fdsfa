@@ -138,6 +138,8 @@ model Weapon {
   weight      Int
   defense     Int
   special     String
+  level       Int       @default(1)
+  xp          Int       @default(0)
   favorite    Boolean   @default(false)
   hidden      Boolean   @default(false)
   hiddenReason String?

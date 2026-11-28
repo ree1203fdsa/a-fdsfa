@@ -28,7 +28,7 @@ export function weaponView(w: Weapon, withStrokes = false) {
     id: w.id, userId: w.userId, name: w.name, type: w.type, paperId: w.paperId, previewPng: w.previewPng,
     modelParams: parseJson(w.modelParams, {}), toolsUsed: parseJson<string[]>(w.toolsUsed, []),
     stats: { attack: w.attack, speed: w.speed, area: w.area, range: w.range, weight: w.weight, defense: w.defense },
-    special: w.special, favorite: w.favorite, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
+    special: w.special, level: w.level, xp: w.xp, favorite: w.favorite, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
     ...(withStrokes ? { strokes: parseJson<Stroke[]>(w.strokes, []) } : {}),
   }
 }

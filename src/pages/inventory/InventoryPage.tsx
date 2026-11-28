@@ -79,6 +79,7 @@ export default function InventoryPage() {
                     <div className="absolute left-2 top-2 flex gap-1">
                       {equipped && <Pill>장착 중</Pill>}
                       {w.favorite && <Pill className="bg-ink/80 text-accent-2">⭐</Pill>}
+                      {(w.level ?? 1) > 1 && <Pill className="bg-gradient-to-b from-[#ffe27a] to-[#f5a400] font-bold text-[#2a1a00]">Lv.{w.level}</Pill>}
                     </div>
                   </div>
                   <div className="p-2.5">

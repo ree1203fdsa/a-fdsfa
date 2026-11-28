@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io'
 import { sanitizeInput, type BattleInit, type BattlePlayerInfo, type BattleResult, type BattleWeaponInfo } from '../../../shared/battle.ts'
 import { AI_DIFFICULTIES, PALETTE, WEAPON_INFO, WEAPON_TYPES, type AiDifficulty, type Team, type WeaponType } from '../../../shared/constants.ts'
 import { MAPS } from '../../../shared/maps.ts'
+import { weaponLevel, weaponLevelBonus, weaponXpFor } from '../../../shared/progression.ts'
 import { randomAvatar, sanitizeAvatar } from '../../../shared/avatar.ts'
 import { analyzeStrokes, autoModelParams, computeStats, presetStrokes, type ModelParams, type Stroke } from '../../../shared/weapon.ts'
 import { prisma, parseJson } from '../db.ts'
@@ -37,10 +38,13 @@ export async function playerWeapon(userId: number): Promise<BattleWeaponInfo> {
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } })
   const w = u.equippedWeaponId ? await prisma.weapon.findFirst({ where: { id: u.equippedWeaponId, userId, deletedAt: null } }) : null
   if (!w) return { ...botWeapon('sword', userId), name: '연습용 검' }
+  // upgraded weapons hit a little harder and block a little better
+  const bonus = weaponLevelBonus(w.level)
   return {
     name: w.name, type: w.type as WeaponType, strokes: parseJson<Stroke[]>(w.strokes, []), paperId: w.paperId,
     params: parseJson<ModelParams>(w.modelParams, { angle: 0, flip: false, thickness: 1, scale: 1 }),
-    stats: { attack: w.attack, speed: w.speed, area: w.area, range: w.range, weight: w.weight, defense: w.defense },
+    stats: { attack: Math.min(100, Math.round(w.attack * bonus)), speed: w.speed, area: w.area, range: w.range, weight: w.weight, defense: Math.min(100, Math.round(w.defense * bonus)) },
+    weaponId: w.id, level: w.level,
   }
 }
 
@@ -144,6 +148,17 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
           },
         })
         if (!valid) return { levelUps: [] as number[] }
+        // 무기 강화: the weapon used gains XP
+        const wid = f.info.weapon.weaponId
+        if (wid) {
+          const w = await tx.weapon.findFirst({ where: { id: wid, userId: p.userId!, deletedAt: null } })
+          if (w) {
+            const nextXp = w.xp + weaponXpFor(outcome)
+            const lv = weaponLevel(nextXp).level
+            await tx.weapon.update({ where: { id: w.id }, data: { xp: nextXp, level: lv } })
+            if (lv > w.level) await notify(tx, p.userId!, 'LEVEL_UP', `⭐ ${w.name} 무기가 Lv.${lv}로 강해졌어요!`, `공격력과 방어력이 조금 올랐어요.${lv >= 3 ? ' 이제 반짝이 효과도 생겨요!' : ''}`)
+          }
+        }
         await tx.user.update({
           where: { id: p.userId! },
           data: {

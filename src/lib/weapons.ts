@@ -14,6 +14,8 @@ export interface WeaponSummary {
   stats: StatBlock
   special: string
   favorite: boolean
+  level?: number
+  xp?: number
   createdAt: string
 }
 

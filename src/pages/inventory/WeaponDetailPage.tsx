@@ -1,3 +1,4 @@
+import { WEAPON_MAX_LEVEL, weaponLevel, weaponLevelBonus } from '@shared/progression'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -76,6 +77,21 @@ export default function WeaponDetailPage() {
               <p className="text-xs text-dim">{new Date(w.createdAt).toLocaleDateString('ko-KR')} 제작 · {w.toolsUsed.map((t) => TOOL_BY_ID[t]?.name).filter(Boolean).join(', ')}</p>
             </div>
           </div>
+          {(() => {
+            const lv = weaponLevel(w.xp ?? 0)
+            return (
+              <div className="rounded-2xl border border-[#ffd23f]/40 bg-[#ffd23f]/10 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-display text-lg">⭐ 무기 레벨 {lv.level}{lv.level >= WEAPON_MAX_LEVEL && ' (최고)'}</p>
+                  <p className="font-num text-sm text-dim">{lv.need ? `${lv.into} / ${lv.need} XP` : 'MAX'}</p>
+                </div>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-black/40">
+                  <div className="h-full rounded-full bg-gradient-to-r from-[#ffd23f] to-[#ff9f1c]" style={{ width: `${lv.need ? (lv.into / lv.need) * 100 : 100}%` }} />
+                </div>
+                <p className="mt-1.5 text-xs text-dim">전투에서 쓸수록 강해져요(승리 +40, 무승부 +30, 패배 +25 XP). 레벨마다 공격력·방어력 +3%, Lv.3부터 반짝여요.{lv.level > 1 && ` 지금 보너스: +${Math.round((weaponLevelBonus(lv.level) - 1) * 100)}%`}</p>
+              </div>
+            )
+          })()}
           <StatBars stats={w.stats} />
           <SpecialBox type={w.type} />
           {own && (

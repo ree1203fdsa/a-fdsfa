@@ -39,6 +39,9 @@ export interface BattleWeaponInfo {
   paperId: string
   params: ModelParams
   stats: { attack: number; speed: number; area: number; range: number; weight: number; defense: number }
+  /** Saved weapon id (absent for practice/bot weapons) and its upgrade level. */
+  weaponId?: number
+  level?: number
 }
 
 export interface BattlePlayerInfo {
