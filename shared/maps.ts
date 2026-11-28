@@ -12,6 +12,10 @@ export interface MapDef {
   friction: number
   /** Zones that behave like ice (low friction). */
   iceZones: { x: number; z: number; r: number }[]
+  /** Lava pools: standing in them drains HP (never below 1). */
+  hazards?: { x: number; z: number; r: number }[]
+  /** Bounce pads: stepping on one launches you up. */
+  pads?: { x: number; z: number; r: number }[]
   obstacles: Obstacle[]
   spawns: { RED: [number, number][]; BLUE: [number, number][] }
   theme: { ground: string; ground2: string; sky: [string, string]; fog: string; light: string; wall: string }
@@ -83,9 +87,69 @@ export const MAPS: Record<string, MapDef> = {
     spawns: { RED: [[-3, 14], [3, 14]], BLUE: [[3, -14], [-3, -14]] },
     theme: { ground: '#2a2f55', ground2: '#323866', sky: ['#05051a', '#1a1145'], fog: '#120c35', light: '#c8d0ff', wall: '#5a62ff' },
   },
+  volcano: {
+    id: 'volcano', name: '용암 화산', desc: '뜨거운 용암 웅덩이를 조심해요! 닿으면 체력이 줄어요.', emoji: '🌋', half: 20, friction: 12, iceZones: [],
+    hazards: [{ x: 0, z: 0, r: 3.2 }, { x: 9, z: 7, r: 2 }, { x: -9, z: -7, r: 2 }, { x: -11, z: 6, r: 1.6 }, { x: 11, z: -6, r: 1.6 }],
+    obstacles: sym([
+      { kind: 'circle', x: 5, z: 3, r: 1.3, h: 2.4, style: 'lavarock' },
+      { kind: 'circle', x: 14, z: 2, r: 1.6, h: 3.2, style: 'lavarock' },
+      { kind: 'box', x: 4, z: 10, w: 4, d: 1.4, h: 1.6, style: 'obsidian' },
+      { kind: 'box', x: 15, z: 12, w: 2, d: 2, h: 2.4, style: 'obsidian' },
+    ]),
+    spawns: { RED: [[-3, 16], [3, 16]], BLUE: [[3, -16], [-3, -16]] },
+    theme: { ground: '#4a3a3a', ground2: '#3d2f30', sky: ['#5a1a1a', '#ff7a3a'], fog: '#7a3426', light: '#ffd0a0', wall: '#2a1e1e' },
+  },
+  castle: {
+    id: 'castle', name: '성 안', desc: '기둥과 성벽 사이로 숨바꼭질하는 왕의 홀.', emoji: '🏰', half: 19, friction: 12, iceZones: [],
+    obstacles: [
+      { kind: 'box', x: 0, z: 0, w: 3, d: 2, h: 2.6, style: 'throne' },
+      ...sym([
+        { kind: 'circle', x: 5, z: 5, r: 0.8, h: 4.5, style: 'castlepillar' },
+        { kind: 'circle', x: -5, z: 5, r: 0.8, h: 4.5, style: 'castlepillar' },
+        { kind: 'circle', x: 12, z: 9, r: 0.8, h: 4.5, style: 'castlepillar' },
+        { kind: 'box', x: 10, z: 0, w: 1.2, d: 7, h: 2.6, style: 'castlewall' },
+        { kind: 'box', x: 4, z: 12, w: 6, d: 1.2, h: 2.6, style: 'castlewall' },
+      ]),
+    ],
+    spawns: { RED: [[-3, 15], [3, 15]], BLUE: [[3, -15], [-3, -15]] },
+    theme: { ground: '#9a8f7e', ground2: '#8a8070', sky: ['#4f7cff', '#c9dcff'], fog: '#b8c4e8', light: '#fff1d8', wall: '#6e6a7e' },
+  },
+  park: {
+    id: 'park', name: '놀이공원', desc: '회전목마와 풍선 사이! 점프대를 밟으면 높이 튀어 올라요.', emoji: '🎡', half: 20, friction: 12, iceZones: [],
+    pads: [{ x: 6, z: 0, r: 1.1 }, { x: -6, z: 0, r: 1.1 }, { x: 0, z: 9, r: 1.1 }, { x: 0, z: -9, r: 1.1 }],
+    obstacles: [
+      { kind: 'circle', x: 0, z: 0, r: 2.6, h: 3, style: 'carousel' },
+      ...sym([
+        { kind: 'box', x: 12, z: 6, w: 3, d: 2.4, h: 2.6, style: 'booth' },
+        { kind: 'circle', x: 8, z: 12, r: 0.6, h: 3.6, style: 'balloon' },
+        { kind: 'circle', x: -10, z: 10, r: 0.6, h: 3.6, style: 'balloon' },
+        { kind: 'box', x: 15, z: -4, w: 1.2, d: 5, h: 1.4, style: 'booth' },
+      ]),
+    ],
+    spawns: { RED: [[-3, 16], [3, 16]], BLUE: [[3, -16], [-3, -16]] },
+    theme: { ground: '#7ec8a0', ground2: '#6fb892', sky: ['#4fa8ff', '#e0f2ff'], fog: '#c8ecff', light: '#fff6e0', wall: '#ff7aa8' },
+  },
+  candy: {
+    id: 'candy', name: '사탕 나라', desc: '달콤한 사탕 기둥과 젤리 사이의 전투. 점프대도 있어요!', emoji: '🍭', half: 18, friction: 12, iceZones: [],
+    pads: [{ x: 0, z: 0, r: 1.2 }, { x: 10, z: -10, r: 1 }, { x: -10, z: 10, r: 1 }],
+    obstacles: sym([
+      { kind: 'circle', x: 5, z: 4, r: 0.6, h: 4, style: 'candycane' },
+      { kind: 'circle', x: 12, z: 2, r: 1.1, h: 3.2, style: 'lollipop' },
+      { kind: 'circle', x: -6, z: 9, r: 1.3, h: 1.6, style: 'gumdrop' },
+      { kind: 'circle', x: 9, z: 9, r: 1.1, h: 1.4, style: 'gumdrop' },
+      { kind: 'box', x: 3, z: 12, w: 3.5, d: 1.6, h: 1.5, style: 'choco' },
+    ]),
+    spawns: { RED: [[-3, 14], [3, 14]], BLUE: [[3, -14], [-3, -14]] },
+    theme: { ground: '#ffc4dd', ground2: '#ffb3d1', sky: ['#ff9fd0', '#fff0f8'], fog: '#ffd8ec', light: '#fff4fa', wall: '#ff6fae' },
+  },
 }
 
 export const MAP_IDS = Object.keys(MAPS)
+
+const inside = (list: { x: number; z: number; r: number }[] | undefined, x: number, z: number) =>
+  Boolean(list?.some((zn) => (x - zn.x) ** 2 + (z - zn.z) ** 2 < zn.r * zn.r))
+export const inLava = (map: MapDef, x: number, z: number) => inside(map.hazards, x, z)
+export const onPad = (map: MapDef, x: number, z: number) => inside(map.pads, x, z)
 
 export function onIce(map: MapDef, x: number, z: number) {
   return map.iceZones.some((zn) => (x - zn.x) ** 2 + (z - zn.z) ** 2 < zn.r * zn.r)

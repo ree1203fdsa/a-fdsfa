@@ -18,5 +18,15 @@ async function set<T extends object>(key: string, value: T) {
 
 export const getRewards = () => get<RewardConfig>('rewards', DEFAULT_REWARDS)
 export const setRewards = (v: RewardConfig) => set('rewards', v)
-export const getBattle = () => get<BattleConfig>('battle', DEFAULT_BATTLE)
+const ORIGINAL_MAPS = ['arena', 'forest', 'desert', 'ice', 'space']
+/** Battle settings; a saved list that predates the newer maps gets them added automatically. */
+export const getBattle = async () => {
+  const cfg = await get<BattleConfig>('battle', DEFAULT_BATTLE)
+  const saved = cfg.enabledMaps ?? []
+  const newer = DEFAULT_BATTLE.enabledMaps.filter((m) => !ORIGINAL_MAPS.includes(m))
+  if (saved.length && saved.every((m) => ORIGINAL_MAPS.includes(m)) && !newer.some((m) => saved.includes(m))) {
+    return { ...cfg, enabledMaps: [...saved, ...newer] }
+  }
+  return cfg
+}
 export const setBattle = (v: BattleConfig) => set('battle', v)

@@ -67,7 +67,7 @@ export interface BattleConfig {
 export const DEFAULT_BATTLE: BattleConfig = {
   durationSec: 180,
   respawn: false,
-  enabledMaps: ['arena', 'forest', 'desert', 'ice', 'space'],
+  enabledMaps: ['arena', 'forest', 'desert', 'ice', 'space', 'volcano', 'castle', 'park', 'candy'],
   maxFriendRewardsCount: 10,
 }
 

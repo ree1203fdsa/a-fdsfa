@@ -3,7 +3,7 @@ import {
   SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
   type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES } from '../../../shared/battle.ts'
 import type { AiDifficulty, Team, WeaponType } from '../../../shared/constants.ts'
-import { MAPS, onIce, resolveCollisions, segmentBlocked, type MapDef } from '../../../shared/maps.ts'
+import { MAPS, inLava, onIce, onPad, resolveCollisions, segmentBlocked, type MapDef } from '../../../shared/maps.ts'
 import { combatProfile, specialBonus, toolsUsed } from '../../../shared/weapon.ts'
 
 const DT = 1 / TICK_HZ
@@ -249,6 +249,9 @@ export class Battle {
     f.y = Math.max(0, f.y + f.vy * DT)
     if (f.y === 0 && f.vy < 0) f.vy = 0
     ;[f.x, f.z] = resolveCollisions(this.map, f.x + f.vx * DT, f.z + f.vz * DT, PLAYER_RADIUS, f.y)
+    // map features: bounce pads launch you, lava slowly burns (never knocks out)
+    if (f.y <= 0.001 && onPad(this.map, f.x, f.z)) f.vy = JUMP_VELOCITY * 1.75
+    if (f.y < 0.2 && !f.info.staff && inLava(this.map, f.x, f.z)) f.hp = Math.max(1, f.hp - 9 * DT)
 
     // animation state
     if (stunned) this.setAct(f, 'stun')
