@@ -13,6 +13,14 @@ import type { Me } from '@/lib/types'
 import { useAuth } from '@/stores/auth'
 import { toast } from '@/stores/toast'
 import { Character, GlowSword, lookFromAvatar } from '@/three/Character'
+import { DrawCharacter, type DrawResult } from './DrawCharacter'
+
+const ITEM_NAMES: Record<string, string> = {
+  cos_hat_cap: '야구 모자', cos_hat_crown: '왕관', cos_hat_wizard: '마법사 모자', cos_hat_bunny: '토끼 귀', cos_hat_beanie: '털모자', cos_hat_tophat: '신사 모자',
+  cos_hat_horns: '악마 뿔', cos_hat_halo: '천사 고리', cos_hat_helmet: '기사 투구', cos_hat_headphones: '헤드폰', cos_hat_party: '파티 고깔', cos_hat_cat: '고양이 귀',
+  cos_glasses_round: '동그란 안경', cos_glasses_sun: '선글라스', cos_glasses_star: '별 안경', cos_glasses_heart: '하트 안경', cos_glasses_visor: '사이버 바이저',
+  cos_back_cape: '망토', cos_back_wings: '천사 날개', cos_back_dragon: '드래곤 날개', cos_back_bag: '책가방', cos_back_jetpack: '제트팩', cos_back_tail: '공룡 꼬리',
+}
 
 type Tab = 'body' | 'hair' | 'face' | 'clothes'
 const TABS: [Tab, string, string][] = [['body', '🧍', '몸'], ['hair', '💇', '머리'], ['face', '😊', '얼굴'], ['clothes', '👕', '옷']]
@@ -75,6 +83,8 @@ export default function CharacterPage() {
   const [a, setA] = useState<Avatar>(saved)
   const [tab, setTab] = useState<Tab>('body')
   const [saving, setSaving] = useState(false)
+  const [drawing, setDrawing] = useState(false)
+  const [drawn, setDrawn] = useState<DrawResult | null>(null)
   const set = <K extends keyof Avatar>(k: K, v: Avatar[K]) => setA((x) => ({ ...x, [k]: v }))
   const changed = JSON.stringify({ ...a, created: false }) !== JSON.stringify({ ...saved, created: false })
   const look = useMemo(() => lookFromAvatar(a), [a])
@@ -98,6 +108,13 @@ export default function CharacterPage() {
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[linear-gradient(#2f6bff,#6fa8ff_50%,#bcd6ff)] text-white">
+      {drawing && (
+        <DrawCharacter
+          base={a}
+          onCancel={() => setDrawing(false)}
+          onDone={(r) => { setA(r.avatar); setDrawn(r); setDrawing(false) }}
+        />
+      )}
       {/* header */}
       <header className="flex items-center gap-3 p-3 sm:p-4">
         {!first && (
@@ -129,6 +146,26 @@ export default function CharacterPage() {
           >
             🎲 랜덤
           </button>
+          <button
+            onClick={() => { sfx.click(); setDrawing(true) }}
+            className="absolute left-3 top-3 flex items-center gap-1.5 rounded-2xl border-2 border-[#ffe27a] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] px-3 py-2 font-display text-[#2a1a00] shadow-[0_4px_0_#9a5a00] active:translate-y-0.5"
+          >
+            🎨 그려서 만들기
+          </button>
+          {drawn && (
+            <div className="absolute inset-x-3 bottom-10 rounded-2xl border border-white/20 bg-[#141a3a]/90 p-3 text-sm shadow-lg backdrop-blur">
+              <p className="font-display text-base">✨ {drawn.name ? `‘${drawn.name}’ 완성!` : '그림으로 만든 캐릭터예요!'}</p>
+              <p className="text-white/80">{drawn.usedAi ? (drawn.description || 'AI가 그림을 보고 만들었어요.') : '로컬 AI가 꺼져 있어서 그림의 색으로만 만들었어요.'} 마음에 안 드는 부분은 고친 뒤 저장하세요.</p>
+              {drawn.suggestedItems.length > 0 && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                  그림 속 아이템:
+                  {drawn.suggestedItems.map((id) => (
+                    <button key={id} onClick={() => nav('/customize')} className="rounded-lg bg-[#ffd23f] px-2 py-0.5 font-bold text-[#2a1a00]">{ITEM_NAMES[id] ?? id} 보러 가기</button>
+                  ))}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* options */}

@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { ATTENDANCE_REWARDS } from '../../../shared/constants.ts'
 import { kstDateKey, previousKstDateKey, levelFromXp } from '../../../shared/progression.ts'
 import { prisma, parseJson } from '../db.ts'
-import { bad, forbidden, idParam, notFound, parse } from '../http.ts'
+import { bad, forbidden, idParam, notFound, parse, rateLimit } from '../http.ts'
 import { isStaff, meView } from '../auth.ts'
 import { sanitizeAvatar } from '../../../shared/avatar.ts'
+import { analyzeCharacterWithAi, aiAvailable } from '../services/ai.ts'
 import { grant, notify } from '../services/economy.ts'
 import { progress } from '../services/missions.ts'
 import { weaponView } from './weapons.ts'
@@ -180,6 +181,18 @@ meRouter.put('/avatar', async (req, res) => {
   const avatar = { ...sanitizeAvatar(body.avatar), created: true }
   const u = await prisma.user.update({ where: { id: req.user!.id }, data: { avatar: JSON.stringify(avatar) } })
   res.json({ user: meView(u) })
+})
+
+// 캐릭터 그리기: the local AI reads a drawing and suggests options (the client merges and the player saves).
+const DRAWING_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/
+meRouter.post('/avatar/ai', rateLimit('avatar-ai', 12, 60_000), async (req, res) => {
+  const { image } = parse(z.object({ image: z.string().max(700_000).regex(DRAWING_RE, '그림 이미지 형식이 올바르지 않아요.') }), req.body)
+  try {
+    const s = await analyzeCharacterWithAi(image.slice(image.indexOf(',') + 1))
+    res.json({ suggestion: s, available: s !== null || (await aiAvailable()) })
+  } catch (e) {
+    res.status(503).json({ error: e instanceof Error && e.message.includes('AI') ? e.message : '로컬 AI가 응답하지 않아요. 그림 색으로만 만들게요.', code: 'AI_FAILED' })
+  }
 })
 
 meRouter.post('/tutorial-seen', async (req, res) => {

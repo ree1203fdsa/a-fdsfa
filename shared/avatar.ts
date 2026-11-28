@@ -89,3 +89,46 @@ export function randomAvatar(rand: () => number = Math.random): Avatar {
     build: one(ids(BUILDS)), shirt: one(CLOTH_COLORS), pants: one(CLOTH_COLORS), shoes: one(CLOTH_COLORS), emblem: one(CLOTH_COLORS),
   }
 }
+
+const rgb = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return null
+  const n = parseInt(m[1], 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const
+}
+
+/** Closest palette entry to any hex colour (perceptually weighted RGB). Null for unreadable input. */
+export function nearestColor(hex: string, palette: readonly string[]): string | null {
+  const c = rgb(hex)
+  if (!c) return null
+  let best: string | null = null
+  let bestD = Infinity
+  for (const p of palette) {
+    const q = rgb(p)!
+    const rm = (c[0] + q[0]) / 2
+    const d = (2 + rm / 256) * (c[0] - q[0]) ** 2 + 4 * (c[1] - q[1]) ** 2 + (2 + (255 - rm) / 256) * (c[2] - q[2]) ** 2
+    if (d < bestD) {
+      bestD = d
+      best = p
+    }
+  }
+  return best
+}
+
+/** Turns free-form suggestions (AI output or colours read from a drawing) into valid avatar fields. */
+export function avatarFromSuggestion(s: Record<string, string>, base: Avatar = DEFAULT_AVATAR): Avatar {
+  const out: Avatar = { ...base }
+  const opt = <T extends string>(v: string | undefined, list: readonly { id: T }[]) => list.find((o) => o.id === v)?.id
+  out.hairStyle = opt(s.hairStyle, HAIR_STYLES) ?? out.hairStyle
+  out.eyes = opt(s.eyes, EYES) ?? out.eyes
+  out.mouth = opt(s.mouth, MOUTHS) ?? out.mouth
+  out.build = opt(s.build, BUILDS) ?? out.build
+  const col = (v: string | undefined, palette: readonly string[]) => (v ? nearestColor(v, palette) : null)
+  out.hairColor = col(s.hairColor, HAIR_COLORS) ?? out.hairColor
+  out.skin = col(s.skin, SKIN_TONES) ?? out.skin
+  out.shirt = col(s.shirt, CLOTH_COLORS) ?? out.shirt
+  out.pants = col(s.pants, CLOTH_COLORS) ?? out.pants
+  out.shoes = col(s.shoes, CLOTH_COLORS) ?? out.shoes
+  out.emblem = col(s.emblem, CLOTH_COLORS) ?? out.emblem
+  return out
+}

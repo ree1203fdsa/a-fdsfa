@@ -83,3 +83,72 @@ export async function analyzeWithAi(pngBase64: string): Promise<AiSuggestion | n
     busy--
   }
 }
+
+// ───────────────────────── 캐릭터 그리기 → 블록 캐릭터 ─────────────────────────
+
+const CHARACTER_PROMPT = `You are turning a child's drawing of a game character into a blocky 3D character.
+Look at the drawing and answer ONLY with JSON choosing from these options:
+{"hairStyle": one of ["spiky","short","long","ponytail","mohawk","curly","buzz"],
+ "eyes": one of ["normal","happy","angry","cool","big","wink"],
+ "mouth": one of ["smile","grin","flat","open","smirk"],
+ "build": one of ["slim","normal","strong"],
+ "hat": one of ["none","cap","crown","wizard","bunny","beanie","tophat","horns","halo","helmet","headphones","party","cat"],
+ "glasses": one of ["none","round","sun","star","heart","visor"],
+ "back": one of ["none","cape","wings","dragon","bag","jetpack","tail"],
+ "hairColor": a CSS hex colour of the hair as drawn,
+ "skin": a CSS hex colour of the face as drawn,
+ "shirt": a CSS hex colour of the top as drawn,
+ "pants": a CSS hex colour of the trousers as drawn,
+ "shoes": a CSS hex colour of the shoes as drawn,
+ "name": a short cute Korean nickname for this character (max 8 Korean characters),
+ "description": one short Korean sentence describing the character}
+Pick the closest option even if the drawing is simple. Use "none" when the item is not drawn.`
+
+export interface CharacterSuggestion {
+  fields: Record<string, string>
+  name: string | null
+  description: string
+  model: string
+  ms: number
+}
+
+/** Asks the local vision model to describe a character drawing as blocky-character options. Null when AI is off. */
+export async function analyzeCharacterWithAi(pngBase64: string): Promise<CharacterSuggestion | null> {
+  if (!(await aiAvailable())) return null
+  if (busy >= 2) throw new Error('AI가 다른 그림을 보는 중이에요. 잠시 후 다시 시도해 주세요.')
+  busy++
+  const started = Date.now()
+  try {
+    const r = await fetch(OLLAMA_URL + '/api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(120_000),
+      body: JSON.stringify({
+        model: VISION_MODEL,
+        stream: false,
+        format: 'json',
+        keep_alive: '10m',
+        options: { temperature: 0.2, num_predict: 260 },
+        messages: [{ role: 'user', content: CHARACTER_PROMPT, images: [pngBase64] }],
+      }),
+    })
+    if (!r.ok) throw new Error('AI 응답 오류 ' + r.status)
+    const j = (await r.json()) as { message?: { content?: string } }
+    const raw = JSON.parse(j.message?.content ?? '{}') as Record<string, unknown>
+    const fields: Record<string, string> = {}
+    for (const k of ['hairStyle', 'eyes', 'mouth', 'build', 'hat', 'glasses', 'back', 'hairColor', 'skin', 'shirt', 'pants', 'shoes']) {
+      const v = raw[k]
+      if (typeof v === 'string' && v.length <= 20) fields[k] = v.trim().toLowerCase()
+    }
+    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : ''
+    return {
+      fields,
+      name: name && !checkWeaponName(name) ? name : null,
+      description: typeof raw.description === 'string' ? raw.description.slice(0, 80) : '',
+      model: VISION_MODEL,
+      ms: Date.now() - started,
+    }
+  } finally {
+    busy--
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CANVAS_SIZE, type ToolInfo } from '@shared/constants'
 import type { Stroke } from '@shared/weapon'
 import { drawPaper, drawStroke, drawStrokes } from './render'
@@ -21,13 +21,15 @@ interface Props {
   onStroke: (s: Stroke) => void
   onBlocked?: (reason: string) => void
   disabled?: boolean
+  /** Drawn above the paper, under the pointer (e.g. a guide). */
+  overlay?: ReactNode
 }
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 5
 const clampZoom = (z: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z))
 
-export function DrawingCanvas({ strokes, paperId, tool, color, width, panMode, view, onView, onStroke, disabled }: Props) {
+export function DrawingCanvas({ strokes, paperId, tool, color, width, panMode, view, onView, onStroke, disabled, overlay }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLCanvasElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
@@ -214,6 +216,7 @@ export function DrawingCanvas({ strokes, paperId, tool, color, width, panMode, v
         }}
       >
         <canvas ref={paperRef} width={px} height={px} className={layer} />
+        {overlay && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
         <canvas ref={inkRef} width={px} height={px} className={layer} />
         <canvas
           ref={liveRef}
