@@ -16,7 +16,10 @@ export default function ResultPage() {
 
   useEffect(() => {
     if (!result) return
-    if (result.reward?.result === 'WIN') sfx.success()
+    const me = useBattle.getState().init?.you
+    const won = result.reward?.result ? result.reward.result === 'WIN' : result.winner === result.players.find((p) => p.id === me)?.team
+    if (won) sfx.victory()
+    else if (result.winner !== 'DRAW') sfx.defeat()
     if (result.reward?.levelUps.length) setTimeout(() => sfx.levelUp(), 600)
   }, [result])
 

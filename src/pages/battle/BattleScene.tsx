@@ -112,7 +112,9 @@ function Projectiles() {
 
 interface Fx { id: number; kind: 'hit' | 'ring' | 'text'; x: number; y: number; z: number; r: number; color: string; text?: string; born: number }
 
-function Effects({ me }: { me: string }) {
+function Effects({ me, init }: { me: string; init: BattleInit }) {
+  const shooterType = (id: string) => init.players.find((p) => p.id === id)?.weapon.type
+  const shooterStyle = (id: string) => { const t = shooterType(id); return t ? WEAPON_INFO[t].style : 'melee' }
   const fx = useRef<Fx[]>([])
   const root = useRef<Group>(null)
   const seq = useRef(0)
@@ -123,13 +125,24 @@ function Effects({ me }: { me: string }) {
     for (const e of events) {
       if (e.e === 'hit') {
         fx.current.push({ id: ++seq.current, kind: 'hit', x: e.x, y: e.y, z: e.z, r: 0.4, color: e.blocked ? '#9fd2ff' : e.crit ? '#ffd23f' : '#ffffff', born: now })
-        if (e.to === me || e.from === me) sfx.hit()
+        if (e.to === me || e.from === me) {
+          if (e.blocked) sfx.block()
+          else if (e.crit && e.from === me) sfx.crit()
+          else if (e.to === me) sfx.hurt()
+          else sfx.hit()
+        }
       } else if (e.e === 'special') {
         fx.current.push({ id: ++seq.current, kind: 'ring', x: e.x, y: 0.1, z: e.z, r: e.r, color: '#b98cff', born: now })
-      } else if (e.e === 'swing' && e.who === me) sfx.swing()
-      else if (e.e === 'shot' && e.who === me) sfx.shoot()
+        sfx.special()
+      } else if (e.e === 'swing' && e.who === me) (e.strong ? sfx.strongSwing : sfx.swing)()
+      else if (e.e === 'shot') {
+        const style = shooterStyle(e.who)
+        if (e.who === me) (style === 'magic' ? sfx.magic : shooterType(e.who) === 'bow' ? sfx.arrow : sfx.shoot)()
+      } else if (e.e === 'kill' && (e.from === me || e.to === me)) (e.from === me ? sfx.kill : sfx.knocked)()
+      else if (e.e === 'emote') sfx.pop()
     }
     fx.current = fx.current.slice(-40)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [clock, me])
 
   useFrame(() => {
@@ -188,7 +201,7 @@ export function BattleScene({ init, cam, quality }: { init: BattleInit; cam: Rea
       <MapView map={map} quality={quality} />
       {init.players.map((p) => <Fighter key={p.id} info={p} isMe={p.id === init.you} />)}
       <Projectiles />
-      <Effects me={init.you} />
+      <Effects me={init.you} init={init} />
       <CameraRig cam={cam} me={init.you} />
     </>
   )
