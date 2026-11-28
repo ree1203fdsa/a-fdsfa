@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, cx } from '@/components/ui'
+import { VictoryEffect } from '@/components/VictoryEffect'
+import { api } from '@/lib/api'
 import { sfx } from '@/lib/sound'
 import { useBattle } from '@/stores/battle'
 
@@ -8,6 +11,8 @@ export default function ResultPage() {
   const nav = useNavigate()
   const result = useBattle((s) => s.result)
   const init = useBattle((s) => s.init)
+  const shop = useQuery({ queryKey: ['shop'], queryFn: () => api.get<{ items: { slot: string | null; equipped: boolean; effect: Record<string, unknown> }[] }>('/shop') })
+  const victory = shop.data?.items.find((i) => i.slot === 'victory' && i.equipped)?.effect.effect
 
   useEffect(() => {
     if (!result) return
@@ -30,6 +35,7 @@ export default function ResultPage() {
 
   return (
     <div className={cx('flex min-h-[100dvh] flex-col items-center gap-5 p-4 pt-10', outcome === 'WIN' ? 'bg-[radial-gradient(ellipse_at_top,#ffd23f55,transparent_60%),linear-gradient(#2a2f8f,#111540)]' : 'bg-arena')}>
+      {outcome === 'WIN' && typeof victory === 'string' && <VictoryEffect effect={victory} />}
       <div className="animate-pop-in text-center">
         <p className="text-7xl">{outcome === 'WIN' ? '🏆' : outcome === 'LOSS' ? '💧' : '🤝'}</p>
         <h1 className={cx('text-outline font-display text-6xl', outcome === 'WIN' ? 'text-accent-2' : outcome === 'LOSS' ? 'text-[#9fb6ff]' : 'text-white')}>{title}</h1>

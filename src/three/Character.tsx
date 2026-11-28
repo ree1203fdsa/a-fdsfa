@@ -1,8 +1,9 @@
 import { RoundedBox } from '@react-three/drei'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { useMemo, useRef, type ReactNode } from 'react'
-import { CanvasTexture, DoubleSide, SRGBColorSpace, type Group } from 'three'
+import { CanvasTexture, SRGBColorSpace, type Group } from 'three'
 import type { Avatar } from '@shared/avatar'
+import { BackGear, Glasses, Hat, Mat, NeckGear, type Gear } from './Accessories'
 
 export interface CharacterLook {
   skin?: string
@@ -17,11 +18,20 @@ export interface CharacterLook {
   mouth?: string
   build?: string
   emblem?: string
+  hat?: Gear | null
+  glasses?: Gear | null
+  neck?: Gear | null
+  back?: Gear | null
+  gloves?: string | null
+  metalTop?: boolean
+  metalGloves?: boolean
+  metalShoes?: boolean
 }
 
 const DEFAULT: Required<CharacterLook> = {
   skin: '#ffd8b5', shirt: '#1c1c24', pants: '#14141b', shoes: '#0d0d12', hair: '#121218', cape: '#15151d', accent: '#ffc21a',
   hairStyle: 'spiky', eyes: 'normal', mouth: 'smile', build: 'normal', emblem: '',
+  hat: null, glasses: null, neck: null, back: null, gloves: null, metalTop: false, metalGloves: false, metalShoes: false,
 }
 
 /** Base look from 캐릭터 만들기, with bought cosmetics layered on top. */
@@ -43,20 +53,37 @@ export interface EquippedLook {
 }
 
 /** Turns equipped cosmetic items into colours for the blocky character. */
+const HAIR_SHAPES: Record<string, string> = { spiky: 'spiky', bob: 'short', pony: 'ponytail', short: 'short', long: 'long', ponytail: 'ponytail', mohawk: 'mohawk', curly: 'curly', buzz: 'buzz' }
+const EYE_SHAPES: Record<string, string> = { line: 'cool' }
+
+/** Turns equipped cosmetic items into colours, shapes and gear for the blocky character. */
 export function lookFromItems(items: EquippedLook[], accent?: string): CharacterLook {
   const look: CharacterLook = { accent }
-  const col = (e: Record<string, unknown>) => {
-    const c = e.color
-    return typeof c === 'string' ? (c === 'rainbow' ? '#ff5fa2' : c) : undefined
-  }
+  const col = (e: Record<string, unknown>) => (typeof e.color === 'string' ? e.color : undefined)
+  const gear = (e: Record<string, unknown>): Gear | null => (typeof e.shape === 'string' ? { shape: e.shape, color: col(e) ?? '#ffffff' } : null)
   for (const it of items) {
+    const e = it.effect
     switch (it.slot) {
-      case 'color': look.skin = col(it.effect) ?? look.skin; break
-      case 'top': look.shirt = col(it.effect); break
-      case 'bottom': look.pants = col(it.effect); break
-      case 'shoes': look.shoes = col(it.effect); break
-      case 'hair': look.hair = col(it.effect); break
-      case 'back': if (it.effect.shape === 'cape') look.cape = col(it.effect); break
+      case 'color': look.skin = col(e) ?? look.skin; break
+      case 'top': look.shirt = col(e); look.metalTop = e.metal === true; break
+      case 'bottom': look.pants = col(e); break
+      case 'shoes': look.shoes = col(e); look.metalShoes = e.metal === true; break
+      case 'gloves': look.gloves = col(e) ?? null; look.metalGloves = e.metal === true; break
+      case 'hair':
+        look.hair = col(e)
+        if (typeof e.shape === 'string' && HAIR_SHAPES[e.shape]) look.hairStyle = HAIR_SHAPES[e.shape]
+        break
+      case 'face':
+        if (typeof e.eyes === 'string') look.eyes = EYE_SHAPES[e.eyes] ?? e.eyes
+        if (typeof e.mouth === 'string') look.mouth = e.mouth
+        break
+      case 'hat': look.hat = gear(e); break
+      case 'glasses': look.glasses = gear(e); break
+      case 'accessory': look.neck = gear(e); break
+      case 'back':
+        if (e.shape === 'cape') look.cape = col(e)
+        else { look.back = gear(e); look.cape = null }
+        break
     }
   }
   return look
@@ -155,7 +182,7 @@ export function Character({
     if (body.current) body.current.position.y = pose.act === 'stun' ? Math.sin(t * 20) * 0.03 : 0
   })
 
-  const mat = (color: string, rough = 0.7) => <meshStandardMaterial color={color} roughness={rough} />
+  const mat = (color: string, rough = 0.7, metal = false) => <Mat color={color} rough={rough} metal={metal} />
   const bw = c.build === 'slim' ? 0.86 : c.build === 'strong' ? 1.18 : 1
   const emblemColor = chestEmblem ?? (c.emblem || undefined)
 
@@ -165,12 +192,12 @@ export function Character({
       {[-0.17, 0.17].map((x) => (
         <group key={x} ref={x < 0 ? legL : legR} position={[x * bw, 0.84, 0]}>
           <RoundedBox args={[0.3 * (bw > 1 ? 1.08 : bw < 1 ? 0.92 : 1), 0.72, 0.32]} radius={0.04} position={[0, -0.36, 0]} castShadow>{mat(c.pants)}</RoundedBox>
-          <RoundedBox args={[0.32, 0.14, 0.38]} radius={0.04} position={[0, -0.77, 0.03]} castShadow>{mat(c.shoes, 0.5)}</RoundedBox>
+          <RoundedBox args={[0.32, 0.14, 0.38]} radius={0.04} position={[0, -0.77, 0.03]} castShadow>{mat(c.shoes, 0.5, c.metalShoes)}</RoundedBox>
         </group>
       ))}
 
       <group ref={body}>
-        <RoundedBox args={[0.72 * bw, 0.78, 0.38]} radius={0.06} position={[0, 1.22, 0]} castShadow>{mat(c.shirt)}</RoundedBox>
+        <RoundedBox args={[0.72 * bw, 0.78, 0.38]} radius={0.06} position={[0, 1.22, 0]} castShadow>{mat(c.shirt, 0.7, c.metalTop)}</RoundedBox>
         <mesh position={[0, 0.86, 0]}>
           <boxGeometry args={[0.74 * bw, 0.08, 0.4]} />
           <meshStandardMaterial color="#2b2b36" roughness={0.4} metalness={0.3} />
@@ -183,12 +210,15 @@ export function Character({
           </mesh>
         )}
 
+        {c.neck && <NeckGear gear={c.neck} />}
+        {c.back && <BackGear gear={c.back} />}
+
         {/* cape with crown emblem */}
         {c.cape && (
           <group ref={cape} position={[0, 1.58, -0.2]} rotation={[0.12, 0, 0]}>
             <mesh position={[0, -0.62, 0]} castShadow>
               <planeGeometry args={[0.9, 1.25, 1, 4]} />
-              <meshStandardMaterial color={c.cape} roughness={0.85} side={DoubleSide} />
+              <Mat color={c.cape} rough={0.85} />
             </mesh>
             <mesh position={[0, -0.45, -0.005]} rotation={[0, Math.PI, 0]}>
               <planeGeometry args={[0.38, 0.38]} />
@@ -198,13 +228,13 @@ export function Character({
         )}
 
         <group ref={armL} position={[-0.5 * bw, 1.56, 0]}>
-          <RoundedBox args={[0.26, 0.7, 0.3]} radius={0.04} position={[0, -0.32, 0]} castShadow>{mat(c.shirt)}</RoundedBox>
-          <RoundedBox args={[0.24, 0.18, 0.28]} radius={0.04} position={[0, -0.72, 0]} castShadow>{mat(c.skin, 0.6)}</RoundedBox>
+          <RoundedBox args={[0.26, 0.7, 0.3]} radius={0.04} position={[0, -0.32, 0]} castShadow>{mat(c.shirt, 0.7, c.metalTop)}</RoundedBox>
+          <RoundedBox args={[0.24, 0.18, 0.28]} radius={0.04} position={[0, -0.72, 0]} castShadow>{mat(c.gloves ?? c.skin, 0.6, c.metalGloves)}</RoundedBox>
         </group>
         <group ref={armR} position={[0.5 * bw, 1.56, 0]} rotation={[-0.55, 0, 0]}>
-          <RoundedBox args={[0.26, 0.7, 0.3]} radius={0.04} position={[0, -0.32, 0]} castShadow>{mat(c.shirt)}</RoundedBox>
+          <RoundedBox args={[0.26, 0.7, 0.3]} radius={0.04} position={[0, -0.32, 0]} castShadow>{mat(c.shirt, 0.7, c.metalTop)}</RoundedBox>
           <group position={[0, -0.72, 0]}>
-            <RoundedBox args={[0.24, 0.18, 0.28]} radius={0.04} castShadow>{mat(c.skin, 0.6)}</RoundedBox>
+            <RoundedBox args={[0.24, 0.18, 0.28]} radius={0.04} castShadow>{mat(c.gloves ?? c.skin, 0.6, c.metalGloves)}</RoundedBox>
             <group rotation={[Math.PI / 2 + 0.55, 0, -0.5]}>{rightHand}</group>
           </group>
         </group>
@@ -213,7 +243,9 @@ export function Character({
         <group ref={head} position={[0, 1.95, 0]}>
           <RoundedBox args={[0.56, 0.56, 0.52]} radius={0.12} castShadow>{mat(c.skin, 0.6)}</RoundedBox>
           <Face eyes={c.eyes} mouth={c.mouth} />
-          <Hair style={c.hairStyle} color={c.hair} />
+          {c.hat?.shape !== 'helmet' && <Hair style={c.hairStyle} color={c.hair} />}
+          {c.glasses && <Glasses gear={c.glasses} />}
+          {c.hat && <Hat gear={c.hat} />}
         </group>
       </group>
      </group>

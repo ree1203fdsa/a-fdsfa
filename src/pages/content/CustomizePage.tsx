@@ -8,6 +8,7 @@ import { Button, Confirm, cx, Loading, ScreenHeader } from '@/components/ui'
 import { api, errorMessage } from '@/lib/api'
 import { toast } from '@/stores/toast'
 import { Character, GlowSword, lookFromAvatar } from '@/three/Character'
+import { VictoryEffect } from '@/components/VictoryEffect'
 import { useAuth } from '@/stores/auth'
 
 interface ShopItem { id: string; category: string; slot: string | null; name: string; price: number; effect: Record<string, unknown>; owned: boolean; equipped: boolean }
@@ -42,17 +43,21 @@ export default function CustomizePage() {
       <ScreenHeader title="캐릭터 꾸미기" sub="CUSTOMIZE" right={<div className="flex gap-2"><Button size="sm" onClick={() => nav('/character')}>캐릭터 만들기</Button><Button size="sm" variant="secondary" onClick={() => setReset(true)}>기본 외형으로</Button></div>} />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="relative h-[42vh] lg:h-auto lg:flex-1">
-          <Canvas camera={{ position: [0, 1.4, 4], fov: 38 }}>
+          <Canvas camera={{ position: [0, 1.7, 5], fov: 38 }}>
             <ambientLight intensity={0.8} />
             <directionalLight position={[2, 4, 3]} intensity={1.8} />
             <pointLight position={[-3, 2, -2]} color="#ff3048" intensity={8} />
             <pointLight position={[3, 2, -2]} color="#1e90ff" intensity={8} />
             <Character look={lookFromAvatar(avatar, shown)} rightHand={<GlowSword />} />
             <mesh rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[1.2, 40]} /><meshStandardMaterial color="#252c73" /></mesh>
-            <OrbitControls enablePan={false} minDistance={2.5} maxDistance={6} target={[0, 1.1, 0]} />
+            <OrbitControls enablePan={false} minDistance={2.5} maxDistance={7} target={[0, 1.4, 0]} />
           </Canvas>
+          {(() => {
+            const v = (preview?.slot === 'victory' ? preview : equipped.find((i) => i.slot === 'victory'))?.effect.effect
+            return slot === 'victory' && typeof v === 'string' ? <VictoryEffect effect={v} contained /> : null
+          })()}
           {preview && <p className="absolute inset-x-0 top-3 text-center text-sm font-bold">👀 {preview.name} 미리보기 중</p>}
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-dim">드래그해서 돌려 보세요 · 옷, 신발, 머리색, 피부색, 망토가 캐릭터에 보여요</p>
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-dim">드래그해서 돌려 보세요 · 장착한 아이템이 모두 캐릭터에 보여요</p>
         </div>
         <aside className="w-full space-y-3 border-white/10 bg-ink/30 p-4 lg:w-[26rem] lg:border-l">
           <div className="flex flex-wrap gap-1.5">
@@ -81,7 +86,7 @@ export default function CustomizePage() {
               })}
             </div>
           )}
-          <p className="text-xs text-faint">꾸미기 아이템은 겉모습만 바꾸고 능력치에는 영향이 없어요. 모자·안경·액세서리·승리 효과는 프로필과 결과 화면에 표시될 예정이에요.</p>
+          <p className="text-xs text-faint">꾸미기 아이템은 겉모습만 바꾸고 능력치에는 영향이 없어요. 장착한 아이템은 로비, 전투, 프로필에서 캐릭터에 보이고, 승리 효과는 이겼을 때 결과 화면에 나와요.</p>
         </aside>
       </div>
       <Confirm
