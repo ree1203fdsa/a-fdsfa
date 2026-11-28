@@ -300,15 +300,21 @@ export function Progress({ value, max, color = 'bg-accent', className }: { value
 export function ScreenHeader({ title, sub, back = true, right, onBack }: { title: string; sub?: string; back?: boolean; right?: ReactNode; onBack?: () => void }) {
   const nav = useNavigate()
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-edge bg-bg/85 px-4 py-3 backdrop-blur">
+    <header className="sticky top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-[#2f63f0] via-[#2f63f0]/80 to-transparent px-3 pb-4 pt-3 sm:px-4">
       {back && (
-        <IconButton label="뒤로 가기" onClick={() => (onBack ? onBack() : window.history.length > 1 ? nav(-1) : nav('/'))}>
-          ←
-        </IconButton>
+        <button
+          onClick={() => { sfx.click(); if (onBack) onBack(); else if (window.history.length > 1) nav(-1); else nav('/') }}
+          aria-label="뒤로 가기"
+          className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-[#141a3a]/85 text-2xl text-white shadow-lg transition hover:bg-[#1c2450] active:scale-95"
+        >
+          ‹
+        </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate font-display text-2xl tracking-wide">{title}</h1>
-        {sub && <p className="font-num text-xs font-bold uppercase tracking-[0.3em] text-accent">{sub}</p>}
+        <div className="inline-flex max-w-full flex-col rounded-2xl border border-white/10 bg-[#141a3a]/85 px-4 py-1.5 shadow-lg">
+          <h1 className="truncate font-display text-xl tracking-wide sm:text-2xl">{title}</h1>
+          {sub && <p className="font-num text-[10px] font-bold uppercase tracking-[0.3em] text-accent sm:text-xs">{sub}</p>}
+        </div>
       </div>
       {right}
     </header>
