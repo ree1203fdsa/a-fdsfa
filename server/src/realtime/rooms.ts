@@ -1,7 +1,9 @@
 import crypto from 'node:crypto'
 import type { Server, Socket } from 'socket.io'
 import type { BattlePlayerInfo } from '../../../shared/battle.ts'
-import { PALETTE, WEAPON_TYPES, type Team } from '../../../shared/constants.ts'
+import { AI_DIFFICULTIES, PALETTE, WEAPON_TYPES, type AiDifficulty, type Team } from '../../../shared/constants.ts'
+
+const AI_NAMES: Record<AiDifficulty, string> = { easy: '쉬운 AI', normal: 'AI', hard: '강한 AI', expert: '고수 AI', legend: '전설 AI' }
 import { MAPS } from '../../../shared/maps.ts'
 import { filterChat } from '../../../shared/text.ts'
 import { prisma, parseJson } from '../db.ts'
@@ -20,6 +22,9 @@ export interface Room {
   isPublic: boolean
   mapId: string
   fillBots: boolean
+  /** 파티: every member on RED together, AI players on BLUE. */
+  party: boolean
+  aiLevel: AiDifficulty
   status: 'WAITING' | 'PLAYING'
   members: Member[]
   kicked: Set<number>
@@ -48,7 +53,7 @@ async function newCode() {
 
 function view(r: Room) {
   return {
-    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, fillBots: r.fillBots, status: r.status, max: MAX,
+    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, fillBots: r.fillBots, party: r.party, aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
     members: r.members, chat: r.chat.slice(-50),
   }
 }
@@ -128,10 +133,10 @@ export function setupRooms(io: Server, socket: Socket) {
     try {
       if (myRoom()) return reply({ ok: false, error: '이미 다른 방에 들어가 있어요.' })
       if (inBattle(userId)) return reply({ ok: false, error: '전투 중에는 방을 만들 수 없어요.' })
-      const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string }
+      const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; party?: boolean }
       const code = await newCode()
       const db = await prisma.room.create({ data: { code, hostId: userId, isPublic: o.isPublic === true, mapId: MAPS[o.mapId ?? ''] ? o.mapId! : 'arena' } })
-      const r: Room = { dbId: db.id, code, hostId: userId, isPublic: db.isPublic, mapId: db.mapId, fillBots: true, status: 'WAITING', members: [await memberFor(userId, 'RED')], kicked: new Set(), chat: [] }
+      const r: Room = { dbId: db.id, code, hostId: userId, isPublic: db.isPublic, mapId: db.mapId, fillBots: true, party: o.party === true, aiLevel: 'normal', status: 'WAITING', members: [await memberFor(userId, 'RED')], kicked: new Set(), chat: [] }
       system(r, '방이 만들어졌어요. 방 코드를 친구에게 알려 주세요!')
       rooms.set(code, r)
       userRoom.set(userId, code)
@@ -156,10 +161,10 @@ export function setupRooms(io: Server, socket: Socket) {
     const r = rooms.get(code)
     if (!r) return reply({ ok: false, error: '존재하지 않는 방입니다.' })
     if (r.status === 'PLAYING') return reply({ ok: false, error: '이미 시작된 게임입니다.' })
-    if (r.members.length >= MAX) return reply({ ok: false, error: '방 인원이 가득 찼습니다.' })
+    if (r.members.length >= (r.party ? 2 : MAX)) return reply({ ok: false, error: r.party ? '파티는 2명까지예요.' : '방 인원이 가득 찼습니다.' })
     if (r.kicked.has(userId)) return reply({ ok: false, error: '이 방에서 내보내져서 다시 들어갈 수 없어요.' })
     for (const m of r.members) if (await isBlockedEitherWay(userId, m.userId)) return reply({ ok: false, error: '들어갈 수 없는 방이에요.' })
-    const team: Team = teamCount(r, 'RED') <= teamCount(r, 'BLUE') ? 'RED' : 'BLUE'
+    const team: Team = r.party ? 'RED' : teamCount(r, 'RED') <= teamCount(r, 'BLUE') ? 'RED' : 'BLUE'
     const m = await memberFor(userId, team)
     r.members.push(m)
     userRoom.set(userId, code)
@@ -180,7 +185,7 @@ export function setupRooms(io: Server, socket: Socket) {
   socket.on('room:team', (raw: unknown) => {
     const r = myRoom()
     const team = (raw as { team?: string })?.team
-    if (!r || r.status !== 'WAITING' || (team !== 'RED' && team !== 'BLUE')) return
+    if (!r || r.status !== 'WAITING' || r.party || (team !== 'RED' && team !== 'BLUE')) return
     const m = r.members.find((x) => x.userId === userId)
     if (!m || m.team === team || teamCount(r, team) >= 2) return
     m.team = team
@@ -199,7 +204,15 @@ export function setupRooms(io: Server, socket: Socket) {
   socket.on('room:settings', (raw: unknown) => {
     const r = myRoom()
     if (!r || r.hostId !== userId || r.status !== 'WAITING') return
-    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean }
+    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string }
+    if (typeof o.party === 'boolean' && o.party !== r.party) {
+      if (o.party && r.members.length > 2) return
+      r.party = o.party
+      if (r.party) for (const m of r.members) { m.team = 'RED'; m.ready = false }
+      else if (r.members.length > 1) { r.members[r.members.length - 1].team = 'BLUE'; for (const m of r.members) m.ready = false }
+      system(r, r.party ? '🤝 파티 모드: 모두 같은 팀으로 AI와 싸워요!' : '⚔️ 일반 모드: 서로 다른 팀으로 싸울 수 있어요.')
+    }
+    if (o.aiLevel && (AI_DIFFICULTIES as readonly string[]).includes(o.aiLevel)) r.aiLevel = o.aiLevel as AiDifficulty
     if (typeof o.isPublic === 'boolean') r.isPublic = o.isPublic
     if (o.mapId && (MAPS[o.mapId] || o.mapId === 'random')) r.mapId = o.mapId
     if (typeof o.fillBots === 'boolean') r.fillBots = o.fillBots
@@ -261,13 +274,19 @@ export function setupRooms(io: Server, socket: Socket) {
     const others = r.members.filter((m) => m.userId !== userId)
     if (others.some((m) => !m.ready)) return reply({ ok: false, error: '모든 참가자가 준비해야 시작할 수 있어요.' })
     const red = teamCount(r, 'RED'), blue = teamCount(r, 'BLUE')
-    if (!r.fillBots && (red === 0 || blue === 0)) return reply({ ok: false, error: '인원이 부족해요. 양 팀에 1명 이상 있어야 해요. (또는 "빈 자리 AI로 채우기"를 켜 주세요)' })
-    if (r.members.length < 2 && !r.fillBots) return reply({ ok: false, error: '인원이 부족해요. 친구를 기다려 주세요.' })
+    if (!r.party && !r.fillBots && (red === 0 || blue === 0)) return reply({ ok: false, error: '인원이 부족해요. 양 팀에 1명 이상 있어야 해요. (또는 "빈 자리 AI로 채우기"를 켜 주세요)' })
+    if (!r.party && r.members.length < 2 && !r.fillBots) return reply({ ok: false, error: '인원이 부족해요. 친구를 기다려 주세요.' })
     const players: BattlePlayerInfo[] = []
     for (const m of r.members) {
       players.push({ id: 'p' + m.userId, userId: m.userId, name: m.nickname, level: m.level, team: m.team, bot: false, staff: m.staff, look: await playerLook(m.userId), avatar: await playerAvatar(m.userId), weapon: await playerWeapon(m.userId) })
     }
-    if (r.fillBots) {
+    if (r.party) {
+      // as many AI opponents as party members, at the chosen difficulty
+      r.members.forEach((_, i) => {
+        const seed = crypto.randomInt(1000)
+        players.push({ id: 'b' + i, userId: null, name: `${AI_NAMES[r.aiLevel]} ${i + 1}`, level: 1 + AI_DIFFICULTIES.indexOf(r.aiLevel) * 8, team: 'BLUE', bot: true, look: [], avatar: botAvatar(seed), weapon: botWeapon(WEAPON_TYPES[seed % WEAPON_TYPES.length], seed) })
+      })
+    } else if (r.fillBots) {
       let i = 0
       for (const team of ['RED', 'BLUE'] as const) {
         while (players.filter((p) => p.team === team).length < 2) {
@@ -284,7 +303,7 @@ export function setupRooms(io: Server, socket: Socket) {
     const mapIds = Object.keys(MAPS)
     const mapId = r.mapId === 'random' ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
     await launchBattle(io, {
-      mode: 'FRIEND', mapId, difficulty: r.fillBots ? 'normal' : null, roomId: r.dbId, players,
+      mode: 'FRIEND', mapId, difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
       onDone: () => {
         // Back to the waiting room after the match.
         if (!rooms.has(r.code)) return

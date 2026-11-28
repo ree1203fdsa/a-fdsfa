@@ -1,3 +1,4 @@
+import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, type AiDifficulty } from '@shared/constants'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -108,12 +109,18 @@ export default function RoomPage() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
-                <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.fillBots ? 'border-accent bg-accent/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { fillBots: !room.fillBots })}>🤖 빈 자리 AI로 채우기 {room.fillBots ? 'ON' : 'OFF'}</button>
+                <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.party ? 'border-[#c9a6ff] bg-[#7b5cff]/30' : 'border-white/10')} onClick={() => s.emit('room:settings', { party: !room.party })}>🤝 파티 모드 {room.party ? 'ON' : 'OFF'}</button>
+                {room.party && AI_DIFFICULTIES.map((d) => (
+                  <button key={d} className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.aiLevel === d ? 'border-accent bg-accent/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { aiLevel: d })}>AI {AI_DIFFICULTY_NAMES[d]}</button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2 text-sm">
+                {!room.party && <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.fillBots ? 'border-accent bg-accent/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { fillBots: !room.fillBots })}>🤖 빈 자리 AI로 채우기 {room.fillBots ? 'ON' : 'OFF'}</button>}
                 <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.isPublic ? 'border-accent bg-accent/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { isPublic: !room.isPublic })}>🌐 공개 방 {room.isPublic ? 'ON' : 'OFF'}</button>
               </div>
             </section>
           )}
-          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
+          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.party ? `🤝 파티: 우리 팀 vs AI ${AI_DIFFICULTY_NAMES[(room.aiLevel ?? 'normal') as AiDifficulty]}` : room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
         </div>
 
         <RoomChat />

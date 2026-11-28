@@ -13,7 +13,7 @@ export default function FriendsPlayPage() {
   const room = useRoom((s) => s.room)
   const [code, setCode] = useState('')
   const [isPublic, setIsPublic] = useState(false)
-  const [busy, setBusy] = useState<'create' | 'join' | null>(null)
+  const [busy, setBusy] = useState<'create' | 'join' | 'party' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [list, setList] = useState<{ code: string; host: string; count: number; mapId: string }[]>([])
 
@@ -34,10 +34,10 @@ export default function FriendsPlayPage() {
     useRoom.getState().set(r.room!)
     nav('/room')
   }
-  function create() {
-    setBusy('create')
+  function create(party = false) {
+    setBusy(party ? 'party' : 'create')
     setError(null)
-    getSocket().emit('room:create', { isPublic, mapId: 'random' }, enter)
+    getSocket().emit('room:create', { isPublic: party ? false : isPublic, mapId: 'random', party }, enter)
   }
   function join(e: FormEvent, c = code) {
     e.preventDefault()
@@ -56,7 +56,17 @@ export default function FriendsPlayPage() {
           <h2 className="font-display text-2xl">방 만들기</h2>
           <p className="text-sm text-dim">방을 만들면 6자리 방 코드가 생겨요. 친구에게 코드를 알려 주거나 친구 목록에서 초대하세요. 최대 4명이에요.</p>
           <Check checked={isPublic} onChange={setIsPublic}>공개 방으로 만들기 (누구나 목록에서 보고 들어올 수 있어요)</Check>
-          <Button size="lg" className="w-full" loading={busy === 'create'} onClick={create}>방 만들기</Button>
+          <Button size="lg" className="w-full" loading={busy === 'create'} onClick={() => create()}>방 만들기</Button>
+        </section>
+        <section className="panel cut-lg space-y-3 p-5 sm:col-span-2">
+          <div className="flex items-center gap-3">
+            <p className="text-5xl">🤝</p>
+            <div>
+              <h2 className="font-display text-2xl">파티 만들기</h2>
+              <p className="text-sm text-dim">친구 1명과 같은 팀이 되어 AI 팀과 싸워요. 난이도는 파티 방에서 고를 수 있어요.</p>
+            </div>
+          </div>
+          <Button size="lg" variant="violet" className="w-full" loading={busy === 'party'} onClick={() => create(true)}>🤝 파티 만들기</Button>
         </section>
         <section className="panel cut-lg space-y-3 p-5">
           <p className="text-5xl">🔑</p>
