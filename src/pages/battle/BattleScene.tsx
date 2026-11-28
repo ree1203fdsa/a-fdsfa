@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three'
 import { WEAPON_INFO } from '@shared/constants'
-import type { BattleEvent, BattleInit, BattlePlayerInfo } from '@shared/battle'
+import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
 import { MAPS } from '@shared/maps'
 import { sfx } from '@/lib/sound'
 import { battleEvents, interpolatedPlayers, interpolatedProjectiles } from '@/stores/battle'
@@ -17,11 +17,32 @@ const TEAM_COLOR = { RED: '#ff3048', BLUE: '#1e90ff' } as const
 function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
   const group = useRef<Group>(null)
   const hpBar = useRef<HTMLDivElement>(null)
+  const bubble = useRef<HTMLDivElement>(null)
   const pose = useRef<Pose>({ act: 'idle', at: 0, speed: 0, ranged: WEAPON_INFO[info.weapon.type].style !== 'melee' })
   const last = useRef(new Vector3())
   const weapon = useMemo(() => buildWeapon(info.weapon.strokes, info.weapon.paperId, info.weapon.type, info.weapon.params), [info])
   useEffect(() => () => weapon?.dispose(), [weapon])
   const look = useMemo(() => lookFromAvatar(info.avatar, info.look, TEAM_COLOR[info.team]), [info])
+
+  // emote bubble above the head
+  useEffect(() => {
+    let hide: ReturnType<typeof setTimeout> | undefined
+    const off = battleEvents.on((events: BattleEvent[]) => {
+      for (const e of events) {
+        if (e.e !== 'emote' || e.who !== info.id || !bubble.current) continue
+        bubble.current.textContent = EMOTES[e.i] ?? ''
+        bubble.current.style.opacity = '1'
+        bubble.current.style.transform = 'translateY(0) scale(1)'
+        clearTimeout(hide)
+        hide = setTimeout(() => {
+          if (!bubble.current) return
+          bubble.current.style.opacity = '0'
+          bubble.current.style.transform = 'translateY(8px) scale(.6)'
+        }, 2600)
+      }
+    })
+    return () => { off(); clearTimeout(hide) }
+  }, [info.id])
 
   useFrame((_, dt) => {
     const p = interpolatedPlayers().get(info.id)
@@ -49,6 +70,11 @@ function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
       </mesh>
       <Html position={[0, 2.75, 0]} center distanceFactor={9} zIndexRange={[10, 0]}>
         <div className="pointer-events-none w-24 select-none text-center">
+          <div
+            ref={bubble}
+            className="mx-auto mb-1 w-fit rounded-2xl border-2 border-[#12131c] bg-white px-2 py-0.5 font-display text-2xl leading-tight text-[#12131c] shadow-[0_3px_0_#12131c] transition-all duration-200"
+            style={{ opacity: 0, transform: 'translateY(8px) scale(.6)' }}
+          />
           <p className="truncate text-xs font-bold text-white" style={{ textShadow: '0 1px 2px #000' }}>{info.staff && '🛡️'}{isMe ? '나' : info.name}</p>
           <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-black/60">
             <div ref={hpBar} className="h-full rounded-full transition-[width]" style={{ width: '100%', background: TEAM_COLOR[info.team] }} />

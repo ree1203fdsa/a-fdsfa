@@ -1,8 +1,7 @@
 import {
   COMBO_WINDOW, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
   SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
-  type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap,
-} from '../../../shared/battle.ts'
+  type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES } from '../../../shared/battle.ts'
 import type { AiDifficulty, Team, WeaponType } from '../../../shared/constants.ts'
 import { MAPS, onIce, resolveCollisions, segmentBlocked, type MapDef } from '../../../shared/maps.ts'
 import { combatProfile, specialBonus, toolsUsed } from '../../../shared/weapon.ts'
@@ -129,6 +128,17 @@ export class Battle {
     f.input = input
     f.inputs++
     if (input.mx || input.mz || input.attack || input.block || input.jump || input.special || input.dodge) f.lastActiveAt = this.time
+  }
+
+  private lastEmote = new Map<string, number>()
+  /** Shows an emote above a fighter's head (max one every 1.5s per fighter). */
+  emote(id: string, i: number) {
+    const f = this.fighter(id)
+    const now = Date.now()
+    if (!f || !Number.isInteger(i) || i < 0 || i >= EMOTES.length) return
+    if (now - (this.lastEmote.get(id) ?? 0) < 1500) return
+    this.lastEmote.set(id, now)
+    this.events.push({ e: 'emote', who: id, i })
   }
 
   setConnected(id: string, connected: boolean) {
@@ -483,6 +493,8 @@ export class Battle {
       from.kills++
       to.deaths++
       this.events.push({ e: 'kill', from: from.id, to: to.id })
+      // AI players sometimes celebrate a takedown
+      if (from.info.bot && Math.random() < 0.35) this.emote(from.id, [0, 4, 5, 8][Math.floor(Math.random() * 4)])
     }
   }
 

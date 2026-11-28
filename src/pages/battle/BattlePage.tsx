@@ -1,7 +1,7 @@
 import { Canvas } from '@react-three/fiber'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { BattleEvent, BattleInit } from '@shared/battle'
+import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
 import { WEAPON_INFO } from '@shared/constants'
 import { MAPS } from '@shared/maps'
 import { Button, Confirm, cx, Loading } from '@/components/ui'
@@ -70,96 +70,192 @@ function BattleView({ init }: { init: BattleInit }) {
 function Hud({ init }: { init: BattleInit }) {
   const snap = useBattle((s) => s.latest)
   const countdown = useBattle((s) => s.countdown)
-  const [feed, setFeed] = useState<{ id: number; text: string }[]>([])
+  const [feed, setFeed] = useState<{ id: number; from: BattlePlayerInfo | undefined; to: BattlePlayerInfo | undefined }[]>([])
   const [hurt, setHurt] = useState(0)
+  const [hitMark, setHitMark] = useState(0)
+  const [banner, setBanner] = useState<{ id: number; text: string; tone: 'good' | 'bad' } | null>(null)
   const [leave, setLeave] = useState(false)
+  const [emotes, setEmotes] = useState(false)
   const seq = useRef(0)
-  const name = (id: string) => (id === init.you ? '나' : init.players.find((p) => p.id === id)?.name ?? '?')
+  const streak = useRef({ n: 0, at: 0 })
+  const player = (id: string) => init.players.find((p) => p.id === id)
+  const label = (p: BattlePlayerInfo | undefined) => (!p ? '?' : p.id === init.you ? '나' : p.name)
 
   useEffect(() => battleEvents.on((events: BattleEvent[]) => {
     for (const e of events) {
       if (e.e === 'kill') {
         const id = ++seq.current
-        setFeed((f) => [...f.slice(-3), { id, text: `${name(e.from)} ⚔️ ${name(e.to)}` }])
-        setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 4000)
+        setFeed((f) => [...f.slice(-3), { id, from: player(e.from), to: player(e.to) }])
+        setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 4500)
+        if (e.from === init.you) {
+          const now = Date.now()
+          streak.current = now - streak.current.at < 6000 ? { n: streak.current.n + 1, at: now } : { n: 1, at: now }
+          const n = streak.current.n
+          setBanner({ id, text: n >= 3 ? '🔥 트리플 처치!' : n === 2 ? '⚡ 더블 처치!' : '⚔️ 처치!', tone: 'good' })
+          setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 1600)
+        } else if (e.to === init.you) {
+          setBanner({ id, text: '💥 쓰러졌어요!', tone: 'bad' })
+          setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 1600)
+        }
       }
       if (e.e === 'hit' && e.to === init.you) setHurt(Date.now())
+      if (e.e === 'hit' && e.from === init.you) setHitMark(Date.now())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [init])
 
+  // T opens the emote bar on PC; number keys 1..0 send while it is open
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return
+      if (e.code === 'KeyT') setEmotes((v) => !v)
+      else if (emotes && /^Digit\d$/.test(e.code)) {
+        const n = Number(e.code.slice(5))
+        sendEmote(n === 0 ? 9 : n - 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  function sendEmote(i: number) {
+    getSocket().emit('battle:emote', i)
+    setEmotes(false)
+  }
+
   const meSnap = snap?.players.find((p) => p.id === init.you)
   const myInfo = init.players.find((p) => p.id === init.you)!
-  const mm = Math.floor((snap?.remaining ?? init.durationSec) / 60)
-  const ss = String((snap?.remaining ?? init.durationSec) % 60).padStart(2, '0')
-  const ranged = WEAPON_INFO[myInfo.weapon.type].style !== 'melee'
+  const left = snap?.remaining ?? init.durationSec
+  const mm = Math.floor(left / 60)
+  const ss = String(left % 60).padStart(2, '0')
+  const info = WEAPON_INFO[myInfo.weapon.type]
+  const ranged = info.style !== 'melee'
+  const hp = Math.max(0, Math.round(meSnap?.hp ?? 100))
+  const sp = Math.round(meSnap?.sp ?? 0)
+  const outline = { WebkitTextStroke: '4px #12131c', paintOrder: 'stroke fill', textShadow: '0 4px 0 #12131c' } as const
 
   return (
     <div className="pointer-events-none absolute inset-0 text-white">
-      {Date.now() - hurt < 250 && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_50%,rgba(255,0,40,0.45))]" />}
-      {/* top: time + score */}
+      {Date.now() - hurt < 260 && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(255,0,40,0.5))]" />}
+      {hp <= 25 && meSnap?.alive && <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(255,0,40,0.35))]" />}
+
+      {/* ── top scoreboard ── */}
       <div className="absolute inset-x-0 top-2 flex justify-center">
-        <div className="flex items-center gap-3 rounded-2xl bg-black/50 px-4 py-1.5 backdrop-blur">
-          <span className="font-num text-2xl font-bold text-red">{snap?.score.RED ?? 0}</span>
-          <span className="font-num text-2xl font-bold">{mm}:{ss}</span>
-          <span className="font-num text-2xl font-bold text-blue">{snap?.score.BLUE ?? 0}</span>
+        <div className="flex items-stretch overflow-hidden rounded-2xl border-2 border-[#12131c] shadow-[0_4px_0_#12131c]">
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={outline}>{snap?.score.RED ?? 0}</div>
+          <div className={cx('flex flex-col items-center justify-center bg-[#141a3a] px-4 py-0.5', left <= 30 && 'animate-pulse')}>
+            <span className={cx('font-num text-2xl font-bold leading-none', left <= 30 && 'text-[#ffd23f]')}>{mm}:{ss}</span>
+            <span className="text-[10px] font-bold text-white/70">{MAPS[init.mapId]?.emoji} {MAPS[init.mapId]?.name}</span>
+          </div>
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={outline}>{snap?.score.BLUE ?? 0}</div>
         </div>
       </div>
-      {/* left: team list */}
-      <div className="absolute left-2 top-14 space-y-1.5">
+
+      {/* ── team cards ── */}
+      <div className="absolute left-2 top-2 space-y-1.5">
         {init.players.map((p) => {
           const s = snap?.players.find((x) => x.id === p.id)
+          const dead = s && !s.alive
           return (
-            <div key={p.id} className={cx('w-36 rounded-lg bg-black/45 px-2 py-1 backdrop-blur', s && !s.alive && 'opacity-40')}>
-              <p className="flex items-center gap-1 truncate text-xs font-bold">
-                <span className={cx('size-2 rounded-full', p.team === 'RED' ? 'bg-red' : 'bg-blue')} />
-                {p.id === init.you ? '나' : p.name}
-              </p>
-              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/15">
-                <div className={cx('h-full', p.team === 'RED' ? 'bg-red' : 'bg-blue')} style={{ width: `${s?.hp ?? 100}%` }} />
+            <div key={p.id} className={cx('flex w-44 items-center gap-2 rounded-xl border-2 bg-[#141a3a]/85 px-2 py-1 shadow-md', p.team === 'RED' ? 'border-[#ff3b4e]/70' : 'border-[#4fb8ff]/70', dead && 'opacity-45 grayscale')}>
+              <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg text-sm', p.team === 'RED' ? 'bg-[#ff3b4e]' : 'bg-[#2e86ff]')}>
+                {dead ? '💀' : WEAPON_INFO[p.weapon.type].emoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold">{p.staff && '🛡️'}{p.id === init.you ? '나' : p.name}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
+                <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/60">
+                  <div className={cx('h-full rounded-full transition-[width]', p.team === 'RED' ? 'bg-gradient-to-r from-[#ff3b4e] to-[#ff8a96]' : 'bg-gradient-to-r from-[#2e86ff] to-[#8fd3ff]')} style={{ width: `${s?.hp ?? 100}%` }} />
+                </div>
               </div>
             </div>
           )
         })}
       </div>
-      {/* kill feed */}
-      <div className="absolute right-2 top-14 space-y-1 text-right">
-        {feed.map((f) => <p key={f.id} className="rounded-lg bg-black/50 px-2 py-1 text-sm font-bold">{f.text}</p>)}
+
+      {/* ── kill feed ── */}
+      <div className="absolute right-2 top-14 space-y-1">
+        {feed.map((f) => (
+          <p key={f.id} className="flex animate-pop-in items-center justify-end gap-1.5 rounded-xl border border-white/10 bg-[#141a3a]/85 px-2.5 py-1 text-sm font-bold shadow">
+            <span className={f.from?.team === 'RED' ? 'text-[#ff8a96]' : 'text-[#8fd3ff]'}>{label(f.from)}</span>
+            <span>{f.from ? WEAPON_INFO[f.from.weapon.type].emoji : '⚔️'}</span>
+            <span className={f.to?.team === 'RED' ? 'text-[#ff8a96]' : 'text-[#8fd3ff]'}>{label(f.to)}</span>
+          </p>
+        ))}
       </div>
-      {/* crosshair */}
-      <div className="absolute left-1/2 top-[45%] -translate-x-1/2 -translate-y-1/2 text-xl font-bold opacity-80">+</div>
-      {/* bottom: my status */}
-      <div className="absolute bottom-3 left-1/2 w-[min(26rem,60vw)] -translate-x-1/2 space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-bold">
-          <span>{WEAPON_INFO[myInfo.weapon.type].emoji} {myInfo.weapon.name}</span>
-          {ranged && meSnap && meSnap.mag > 0 && <span className="font-num">{meSnap.reload > 0 ? `재장전 ${meSnap.reload.toFixed(1)}s` : `${meSnap.ammo}/${meSnap.mag}`}</span>}
+
+      {/* ── crosshair (turns red on a hit) ── */}
+      <div className="absolute left-1/2 top-[45%] -translate-x-1/2 -translate-y-1/2">
+        <div className={cx('relative size-7 transition-transform', Date.now() - hitMark < 180 && 'scale-125')}>
+          {[0, 90, 180, 270].map((r) => (
+            <span key={r} className={cx('absolute left-1/2 top-0 h-2.5 w-[3px] -translate-x-1/2 rounded-full shadow-[0_0_2px_#000]', Date.now() - hitMark < 180 ? 'bg-[#ff3b4e]' : 'bg-white')} style={{ transform: `rotate(${r}deg)`, transformOrigin: '50% 14px' }} />
+          ))}
         </div>
-        <div className="h-4 overflow-hidden rounded-full bg-black/60">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#ff6b7c] to-ok transition-[width]" style={{ width: `${meSnap?.hp ?? 100}%` }} />
+      </div>
+
+      {/* ── big banner (kills / knocked out) ── */}
+      {banner && (
+        <div key={banner.id} className="absolute inset-x-0 top-[22%] flex animate-pop-in justify-center">
+          <p className={cx('font-display text-5xl sm:text-6xl', banner.tone === 'good' ? 'text-[#ffd23f]' : 'text-[#ff6b7c]')} style={outline}>{banner.text}</p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-black/60">
-          <div className={cx('h-full rounded-full', (meSnap?.sp ?? 0) >= 100 ? 'animate-pulse bg-accent-2' : 'bg-violet')} style={{ width: `${meSnap?.sp ?? 0}%` }} />
+      )}
+
+      {/* ── bottom: my status ── */}
+      <div className="absolute bottom-3 left-1/2 w-[min(30rem,64vw)] -translate-x-1/2">
+        <div className="flex items-end gap-2">
+          <div className="grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-3xl shadow-[0_4px_0_#12131c]">{info.emoji}</div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between text-xs font-bold" style={{ textShadow: '0 1px 2px #000' }}>
+              <span className="truncate">{myInfo.weapon.name}</span>
+              {ranged && meSnap && meSnap.mag > 0 && (
+                <span className={cx('font-num text-sm', meSnap.reload > 0 && 'text-[#ffd23f]')}>{meSnap.reload > 0 ? `재장전 ${meSnap.reload.toFixed(1)}s` : `🔹 ${meSnap.ammo}/${meSnap.mag}`}</span>
+              )}
+            </div>
+            <div className="relative h-6 overflow-hidden rounded-xl border-2 border-[#12131c] bg-[#2a1a22]">
+              <div className={cx('h-full transition-[width]', hp > 50 ? 'bg-gradient-to-b from-[#7dff9a] to-[#2fbf55]' : hp > 25 ? 'bg-gradient-to-b from-[#ffe27a] to-[#f5a400]' : 'bg-gradient-to-b from-[#ff8a96] to-[#e0203a]')} style={{ width: `${hp}%` }} />
+              <span className="absolute inset-0 grid place-items-center font-num text-sm font-bold" style={{ textShadow: '0 1px 2px #000' }}>{hp} / 100</span>
+            </div>
+            <div className="relative h-3 overflow-hidden rounded-full border-2 border-[#12131c] bg-[#1a1440]">
+              <div className={cx('h-full transition-[width]', sp >= 100 ? 'animate-pulse bg-gradient-to-r from-[#ffd23f] via-[#fff6c8] to-[#ffd23f]' : 'bg-gradient-to-r from-[#7b5cff] to-[#c9a6ff]')} style={{ width: `${sp}%` }} />
+            </div>
+          </div>
+          <div className={cx('grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-[#12131c] text-center shadow-[0_4px_0_#12131c]', sp >= 100 ? 'animate-pulse bg-gradient-to-b from-[#c9a6ff] to-[#6a2ee0]' : 'bg-[#141a3a]/90')}>
+            <span className="text-lg leading-none">✨</span>
+            <span className="text-[9px] font-bold leading-tight">{sp >= 100 ? 'Q 준비!' : `${sp}%`}</span>
+          </div>
         </div>
-        <p className="text-center text-[11px] text-white/80">
-          {(meSnap?.sp ?? 0) >= 100 ? `✨ ${WEAPON_INFO[myInfo.weapon.type].specialName} 준비 완료! (Q)` : `특수 기술 ${meSnap?.sp ?? 0}%`}
+        <p className="mt-1 text-center text-[11px] font-bold text-white/85" style={{ textShadow: '0 1px 2px #000' }}>
+          {sp >= 100 ? `✨ ${info.specialName} 준비 완료!` : `특수 기술: ${info.specialName}`}
         </p>
       </div>
-      {myInfo.staff && <div className="absolute left-1/2 top-12 -translate-x-1/2 rounded-lg bg-red/80 px-3 py-1 text-xs font-bold">🛡️ 관리자 시험 모드 · 무적 · 특수 기술 무한 · 보상·기록 없음</div>}
-      {meSnap && !meSnap.alive && (
+
+      {/* ── emotes ── */}
+      <div className="pointer-events-auto absolute bottom-28 right-3 flex flex-col items-end gap-2 sm:bottom-6">
+        {emotes && (
+          <div className="grid animate-pop-in grid-cols-5 gap-1.5 rounded-2xl border-2 border-[#4fb8ff]/60 bg-[#141a3a]/90 p-2 shadow-lg">
+            {EMOTES.map((em, i) => (
+              <button key={em} onClick={() => sendEmote(i)} className="grid size-11 place-items-center rounded-xl bg-white/10 font-display text-xl hover:bg-white/25 active:scale-90" title={`${(i + 1) % 10}`}>{em}</button>
+            ))}
+          </div>
+        )}
+        <button onClick={() => setEmotes((v) => !v)} className="grid size-12 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-2xl shadow-[0_3px_0_#12131c] active:translate-y-0.5" aria-label="감정 표현 (T)">😊</button>
+      </div>
+
+      {myInfo.staff && <div className="absolute left-1/2 top-16 -translate-x-1/2 rounded-lg bg-red/80 px-3 py-1 text-xs font-bold">🛡️ 관리자 시험 모드 · 무적 · 특수 기술 무한 · 보상·기록 없음</div>}
+      {meSnap && !meSnap.alive && !banner && (
         <div className="absolute inset-x-0 top-1/3 text-center">
-          <p className="text-outline font-display text-4xl">쓰러졌어요!</p>
-          <p className="text-sm">팀원을 관전하는 중이에요</p>
+          <p className="font-display text-4xl" style={outline}>쓰러졌어요!</p>
+          <p className="text-sm" style={{ textShadow: '0 1px 2px #000' }}>팀원을 관전하는 중이에요</p>
         </div>
       )}
       {!snap && (
-        <div className="absolute inset-0 grid place-items-center bg-black/40">
+        <div className="absolute inset-0 grid place-items-center bg-[#0b0f24]/55">
           <div className="text-center">
-            <p className="text-outline font-display text-5xl">{countdown ? '준비!' : '불러오는 중...'}</p>
-            <p className="mt-2">{MAPS[init.mapId]?.emoji} {MAPS[init.mapId]?.name} · {init.mode === 'AI' ? `AI 대전` : '친구 대전'}</p>
+            <p className="font-display text-6xl text-[#ffd23f]" style={outline}>{countdown ? '준비!' : '불러오는 중...'}</p>
+            <p className="mt-3 inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{MAPS[init.mapId]?.emoji} {MAPS[init.mapId]?.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}</p>
           </div>
         </div>
       )}
-      <button className="pointer-events-auto absolute right-2 top-2 rounded-xl bg-black/50 px-3 py-1.5 text-sm font-bold" onClick={() => setLeave(true)}>나가기</button>
+      <button className="pointer-events-auto absolute right-2 top-2 rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold shadow" onClick={() => setLeave(true)}>나가기</button>
       <Confirm
         open={leave} danger title="전투에서 나갈까요?" confirmText="나가기"
         message="지금 나가면 패배로 처리되고 보상을 받을 수 없어요."
@@ -182,7 +278,7 @@ function PcHint() {
   if (!show) return null
   return (
     <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-black/55 px-4 py-2 text-center text-xs text-white">
-      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · Esc 마우스 풀기
+      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · T 감정 표현 · Esc 마우스 풀기
     </div>
   )
 }
@@ -196,10 +292,14 @@ function TouchControls({ ctl, cam }: { ctl: React.RefObject<ControlState>; cam: 
   const look = useRef<{ id: number; x: number; y: number } | null>(null)
   const sens = (settings?.sensitivity ?? 1) * 0.006
 
+  const TONES: Record<string, string> = {
+    attack: 'from-[#ff6b7c] to-[#e0203a]', special: 'from-[#c9a6ff] to-[#6a2ee0]', jump: 'from-[#5cb6ff] to-[#1565e0]',
+    dodge: 'from-[#7dff9a] to-[#2fbf55]', block: 'from-[#ffe27a] to-[#f5a400]',
+  }
   const hold = (key: keyof ControlState['touch'], label: string, size = 56) => (
     <button
-      className="pointer-events-auto grid place-items-center rounded-full border-2 border-white/50 bg-white/20 text-xs font-bold text-white active:bg-white/40"
-      style={{ width: size * scale, height: size * scale }}
+      className={cx('pointer-events-auto grid place-items-center rounded-full border-[3px] border-[#12131c] bg-gradient-to-b font-display text-sm text-white shadow-[0_4px_0_#12131c] active:translate-y-0.5 active:brightness-110', TONES[key] ?? 'from-white/40 to-white/20')}
+      style={{ width: size * scale, height: size * scale, textShadow: '0 2px 0 #12131c' }}
       onPointerDown={(e) => { e.stopPropagation(); ctl.current!.touch[key] = true }}
       onPointerUp={() => { ctl.current!.touch[key] = false }}
       onPointerCancel={() => { ctl.current!.touch[key] = false }}
@@ -256,8 +356,8 @@ function TouchControls({ ctl, cam }: { ctl: React.RefObject<ControlState>; cam: 
       </div>
       {/* buttons */}
       <div className={cx('absolute bottom-6 grid grid-cols-3 items-end gap-2', left ? 'left-6' : 'right-6')}>
-        {hold('special', '특수')}{hold('jump', '점프')}{hold('dodge', '회피')}
-        {hold('block', '방어')}{hold('attack', '공격', 80)}<span />
+        {hold('special', '✨특수')}{hold('jump', '점프')}{hold('dodge', '회피')}
+        {hold('block', '방어')}{hold('attack', '⚔️공격', 84)}<span />
       </div>
     </div>
   )

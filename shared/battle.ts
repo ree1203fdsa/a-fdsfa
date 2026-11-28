@@ -112,6 +112,10 @@ export type BattleEvent =
   | { e: 'shot'; who: string }
   | { e: 'disconnect'; who: string }
   | { e: 'reconnect'; who: string }
+  | { e: 'emote'; who: string; i: number }
+
+/** Fixed battle emotes (sent by index, so no free text reaches other players). */
+export const EMOTES = ['👍', '😂', '😡', '😭', '😎', '🔥', '❤️', '👋', 'GG', '🙏'] as const
 
 export interface BattleResultPlayer {
   id: string

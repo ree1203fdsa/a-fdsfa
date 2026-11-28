@@ -72,6 +72,7 @@ export default function ResultPage() {
           <div key={p.id} className={cx('grid grid-cols-[1fr_3rem_3rem_4rem] items-center gap-1 px-3 py-2 text-sm', p.id === init.you && 'bg-accent/15')}>
             <span className="flex items-center gap-1.5 truncate font-bold">
               <span className={cx('size-2.5 rounded-full', p.team === 'RED' ? 'bg-red' : 'bg-blue')} />{p.id === init.you ? '나' : p.name}
+              {p.id === sorted[0]?.id && p.score > 0 && <span className="rounded-md bg-[#ffd23f] px-1.5 text-[10px] font-bold text-[#2a1a00]">👑 MVP</span>}
             </span>
             <span className="text-center font-num">{p.kills}</span>
             <span className="text-center font-num">{p.damage}</span>

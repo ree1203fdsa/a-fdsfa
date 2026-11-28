@@ -247,6 +247,12 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     if (b && input) b.setInput(cur.fighterId, input)
   })
 
+  socket.on('battle:emote', (i: unknown) => {
+    const cur = userBattle.get(userId)
+    const b = cur && battles.get(cur.matchId)
+    if (b && typeof i === 'number') b.emote(cur.fighterId, i)
+  })
+
   socket.on('battle:leave', () => {
     const cur = userBattle.get(userId)
     const b = cur && battles.get(cur.matchId)
