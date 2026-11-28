@@ -29,12 +29,15 @@ export function BattleBridge() {
     s.on('battle:events', onEvents)
     s.on('battle:countdown', onCountdown)
     s.on('battle:end', onEnd)
+    const onWatchEnd = (r: BattleResult) => { if (useBattle.getState().init?.spectator) useBattle.getState().setResult(r) }
+    s.on('battle:watch-end', onWatchEnd)
     return () => {
       s.off('battle:init', onInit)
       s.off('battle:state', onState)
       s.off('battle:events', onEvents)
       s.off('battle:countdown', onCountdown)
       s.off('battle:end', onEnd)
+      s.off('battle:watch-end', onWatchEnd)
     }
   }, [userId, nav])
 

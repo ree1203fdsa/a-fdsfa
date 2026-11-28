@@ -33,7 +33,8 @@ export default function ResultPage() {
   }
   const me = result.players.find((p) => p.id === init.you)
   const outcome = result.reward?.result ?? (result.winner === 'DRAW' ? 'DRAW' : result.winner === me?.team ? 'WIN' : 'LOSS')
-  const title = outcome === 'WIN' ? '승리!' : outcome === 'LOSS' ? '패배' : '무승부'
+  const watched = Boolean(init.spectator)
+  const title = watched ? (result.winner === 'DRAW' ? '무승부' : `${result.winner === 'RED' ? '레드' : '블루'} 팀 승리!`) : outcome === 'WIN' ? '승리!' : outcome === 'LOSS' ? '패배' : '무승부'
   const sorted = [...result.players].sort((a, b) => b.score - a.score)
 
   return (

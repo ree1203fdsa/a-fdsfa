@@ -5,6 +5,8 @@ import { Button, Confirm, cx, Empty, ErrorBox, Loading, Pill, ScreenHeader, Tabs
 import { api, errorMessage } from '@/lib/api'
 import { getSocket } from '@/lib/socket'
 import { useRoom } from '@/stores/room'
+import { useBattle } from '@/stores/battle'
+import type { BattleInit } from '@shared/battle'
 import { toast } from '@/stores/toast'
 
 type Status = 'online' | 'offline' | 'playing' | 'lobby' | 'away'
@@ -28,6 +30,14 @@ export default function FriendsPage() {
   const q = useQuery({ queryKey: ['friends'], queryFn: () => api.get<Data>('/friends'), refetchInterval: 30_000 })
   const room = useRoom((s) => s.room)
   const [confirm, setConfirm] = useState<{ kind: 'remove' | 'block'; p: P } | null>(null)
+  function watch(f: P) {
+    getSocket().emit('battle:spectate', f.id, (r: { ok: boolean; error?: string; init?: BattleInit }) => {
+      if (!r.ok || !r.init) return toast.error(r.error ?? '관전을 시작하지 못했어요.')
+      useBattle.getState().reset()
+      useBattle.getState().setInit(r.init)
+      nav('/battle')
+    })
+  }
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -63,6 +73,7 @@ export default function FriendsPage() {
               <Row key={f.id} p={f} onOpen={() => nav(`/players/${f.id}`)}
                 sub={<span className="flex items-center gap-1.5"><span className={cx('size-2 rounded-full', STATUS[f.status][0])} />{STATUS[f.status][1]}</span>}
                 actions={<>
+                  {f.status === 'playing' && <Button size="sm" variant="blue" onClick={() => watch(f)}>👀 관전</Button>}
                   {room && f.status !== 'offline' && <Button size="sm" onClick={() => invite(f)}>초대</Button>}
                   <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: 'remove', p: f })}>삭제</Button>
                   <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: 'block', p: f })}>차단</Button>

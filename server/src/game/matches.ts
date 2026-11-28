@@ -11,7 +11,8 @@ import { progress } from '../services/missions.ts'
 import { Battle } from './engine.ts'
 import { think } from './ai.ts'
 import { setStatus } from '../realtime/presence.ts'
-import { adminPlay } from '../auth.ts'
+import { adminPlay, isStaff } from '../auth.ts'
+import { areFriends } from '../routes/friends.ts'
 
 const battles = new Map<number, Battle>()
 const userBattle = new Map<number, { matchId: number; fighterId: string }>()
@@ -176,6 +177,9 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
       })
     }
   }
+  // spectators get the plain result (no rewards)
+  io.to('watch:' + battle.matchId).emit('battle:watch-end', result)
+  io.in('watch:' + battle.matchId).socketsLeave(['watch:' + battle.matchId, 'battle:' + battle.matchId])
   io.in('battle:' + battle.matchId).socketsLeave('battle:' + battle.matchId)
 }
 
@@ -245,6 +249,30 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     const b = cur && battles.get(cur.matchId)
     const input = sanitizeInput(raw)
     if (b && input) b.setInput(cur.fighterId, input)
+  })
+
+  // 관전: friends (or staff) can watch a battle a friend is in.
+  socket.on('battle:spectate', async (raw: unknown, ack?: (r: { ok: boolean; error?: string; init?: BattleInit }) => void) => {
+    const reply = typeof ack === 'function' ? ack : () => {}
+    try {
+      const friendId = Number(raw)
+      if (!Number.isInteger(friendId) || friendId === userId) return reply({ ok: false, error: '관전할 친구를 찾을 수 없어요.' })
+      if (userBattle.has(userId)) return reply({ ok: false, error: '전투 중에는 관전할 수 없어요.' })
+      const me = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+      if (!(await areFriends(userId, friendId)) && !isStaff(me?.role ?? 'USER')) return reply({ ok: false, error: '친구의 전투만 관전할 수 있어요.' })
+      const cur = userBattle.get(friendId)
+      const b = cur && battles.get(cur.matchId)
+      if (!cur || !b || b.ended) return reply({ ok: false, error: '친구가 지금 전투 중이 아니에요.' })
+      socket.join(['battle:' + b.matchId, 'watch:' + b.matchId])
+      reply({ ok: true, init: { matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), spectator: true } })
+    } catch {
+      reply({ ok: false, error: '관전을 시작하지 못했어요.' })
+    }
+  })
+
+  socket.on('battle:unwatch', (raw: unknown) => {
+    const matchId = Number(raw)
+    if (Number.isInteger(matchId) && !userBattle.has(userId)) socket.leave('battle:' + matchId), socket.leave('watch:' + matchId)
   })
 
   socket.on('battle:emote', (i: unknown) => {

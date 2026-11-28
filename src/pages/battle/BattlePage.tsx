@@ -48,20 +48,35 @@ function BattleView({ init }: { init: BattleInit }) {
   const me = init.players.find((p) => p.id === init.you)!
   const wrap = useRef<HTMLDivElement>(null)
   const getCanvas = useCallback(() => wrap.current?.querySelector('canvas') ?? null, [])
-  const { cam, ctl } = useBattleInput(true, me.team === 'RED' ? 0 : Math.PI, getCanvas)
+  const spectator = Boolean(init.spectator)
+  const { cam, ctl } = useBattleInput(!spectator, me.team === 'RED' ? 0 : Math.PI, getCanvas)
   const touch = isTouch()
+  const drag = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
-    getSocket().emit('battle:ready')
-  }, [])
+    if (!spectator) getSocket().emit('battle:ready')
+  }, [spectator])
 
   return (
     <div ref={wrap} className="fixed inset-0 select-none overflow-hidden bg-black" style={{ touchAction: 'none' }}>
       <Canvas shadows={quality !== 'low'} dpr={quality === 'low' ? [0.6, 1] : quality === 'high' ? [1, 2] : [1, 1.4]} camera={{ fov: 62, position: [0, 4, 8] }}>
         <BattleScene init={init} cam={cam} quality={quality} />
       </Canvas>
+      {spectator && (
+        <div
+          className="absolute inset-0"
+          onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY } }}
+          onPointerMove={(e) => {
+            if (!drag.current) return
+            cam.current!.yaw -= (e.clientX - drag.current.x) * 0.006
+            cam.current!.pitch = Math.max(-0.35, Math.min(0.9, cam.current!.pitch + (e.clientY - drag.current.y) * 0.006))
+            drag.current = { x: e.clientX, y: e.clientY }
+          }}
+          onPointerUp={() => { drag.current = null }}
+        />
+      )}
       <Hud init={init} />
-      {touch ? <TouchControls ctl={ctl} cam={cam} /> : <PcHint />}
+      {spectator ? null : touch ? <TouchControls ctl={ctl} cam={cam} /> : <PcHint />}
       <PortraitWarning />
     </div>
   )
@@ -78,8 +93,22 @@ function Hud({ init }: { init: BattleInit }) {
   const [emotes, setEmotes] = useState(false)
   const seq = useRef(0)
   const streak = useRef({ n: 0, at: 0 })
+  const nav = useNavigate()
+  const spectator = Boolean(init.spectator)
+  const meId = spectator ? '' : init.you
   const player = (id: string) => init.players.find((p) => p.id === id)
-  const label = (p: BattlePlayerInfo | undefined) => (!p ? '?' : p.id === init.you ? '나' : p.name)
+  const label = (p: BattlePlayerInfo | undefined) => (!p ? '?' : p.id === meId ? '나' : p.name)
+  function stopWatching() {
+    getSocket().emit('battle:unwatch', init.matchId)
+    useBattle.getState().reset()
+    nav('/friends')
+  }
+  function follow(step: number) {
+    const alive = init.players
+    const i = alive.findIndex((p) => p.id === init.you)
+    const next = alive[(i + step + alive.length) % alive.length]
+    useBattle.getState().setInit({ ...init, you: next.id })
+  }
 
   useEffect(() => battleEvents.on((events: BattleEvent[]) => {
     for (const e of events) {
@@ -87,19 +116,19 @@ function Hud({ init }: { init: BattleInit }) {
         const id = ++seq.current
         setFeed((f) => [...f.slice(-3), { id, from: player(e.from), to: player(e.to) }])
         setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 4500)
-        if (e.from === init.you) {
+        if (meId && e.from === meId) {
           const now = Date.now()
           streak.current = now - streak.current.at < 6000 ? { n: streak.current.n + 1, at: now } : { n: 1, at: now }
           const n = streak.current.n
           setBanner({ id, text: n >= 3 ? '🔥 트리플 처치!' : n === 2 ? '⚡ 더블 처치!' : '⚔️ 처치!', tone: 'good' })
           setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 1600)
-        } else if (e.to === init.you) {
+        } else if (meId && e.to === meId) {
           setBanner({ id, text: '💥 쓰러졌어요!', tone: 'bad' })
           setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 1600)
         }
       }
-      if (e.e === 'hit' && e.to === init.you) setHurt(Date.now())
-      if (e.e === 'hit' && e.from === init.you) setHitMark(Date.now())
+      if (e.e === 'hit' && meId && e.to === meId) setHurt(Date.now())
+      if (e.e === 'hit' && meId && e.from === meId) setHitMark(Date.now())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [init])
@@ -108,6 +137,7 @@ function Hud({ init }: { init: BattleInit }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
+      if (spectator) return
       if (e.code === 'KeyT') setEmotes((v) => !v)
       else if (emotes && /^Digit\d$/.test(e.code)) {
         const n = Number(e.code.slice(5))
@@ -162,7 +192,7 @@ function Hud({ init }: { init: BattleInit }) {
                 {dead ? '💀' : WEAPON_INFO[p.weapon.type].emoji}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold">{p.staff && '🛡️'}{p.id === init.you ? '나' : p.name}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
+                <p className="truncate text-xs font-bold">{p.staff && '🛡️'}{p.id === meId ? '나' : p.name}{spectator && p.id === init.you && ' 👀'}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
                 <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/60">
                   <div className={cx('h-full rounded-full transition-[width]', p.team === 'RED' ? 'bg-gradient-to-r from-[#ff3b4e] to-[#ff8a96]' : 'bg-gradient-to-r from-[#2e86ff] to-[#8fd3ff]')} style={{ width: `${s?.hp ?? 100}%` }} />
                 </div>
@@ -199,8 +229,20 @@ function Hud({ init }: { init: BattleInit }) {
         </div>
       )}
 
+      {/* ── spectator bar ── */}
+      {spectator && (
+        <div className="pointer-events-auto absolute inset-x-0 bottom-4 flex justify-center">
+          <div className="flex items-center gap-2 rounded-2xl border-2 border-[#4fb8ff]/70 bg-[#141a3a]/90 p-1.5 shadow-lg">
+            <button onClick={() => follow(-1)} className="grid size-10 place-items-center rounded-xl bg-white/10 text-xl hover:bg-white/20">‹</button>
+            <p className="min-w-40 text-center font-display">👀 {myInfo.name} 관전 중</p>
+            <button onClick={() => follow(1)} className="grid size-10 place-items-center rounded-xl bg-white/10 text-xl hover:bg-white/20">›</button>
+            <button onClick={stopWatching} className="rounded-xl bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 py-2 font-display">그만 보기</button>
+          </div>
+        </div>
+      )}
+
       {/* ── bottom: my status ── */}
-      <div className="absolute bottom-3 left-1/2 w-[min(30rem,64vw)] -translate-x-1/2">
+      {!spectator && <div className="absolute bottom-3 left-1/2 w-[min(30rem,64vw)] -translate-x-1/2">
         <div className="flex items-end gap-2">
           <div className="grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-3xl shadow-[0_4px_0_#12131c]">{info.emoji}</div>
           <div className="min-w-0 flex-1 space-y-1">
@@ -226,10 +268,10 @@ function Hud({ init }: { init: BattleInit }) {
         <p className="mt-1 text-center text-[11px] font-bold text-white/85" style={{ textShadow: '0 1px 2px #000' }}>
           {sp >= 100 ? `✨ ${info.specialName} 준비 완료!` : `특수 기술: ${info.specialName}`}
         </p>
-      </div>
+      </div>}
 
       {/* ── emotes ── */}
-      <div className="pointer-events-auto absolute bottom-28 right-3 flex flex-col items-end gap-2 sm:bottom-6">
+      {!spectator && <div className="pointer-events-auto absolute bottom-28 right-3 flex flex-col items-end gap-2 sm:bottom-6">
         {emotes && (
           <div className="grid animate-pop-in grid-cols-5 gap-1.5 rounded-2xl border-2 border-[#4fb8ff]/60 bg-[#141a3a]/90 p-2 shadow-lg">
             {EMOTES.map((em, i) => (
@@ -238,10 +280,10 @@ function Hud({ init }: { init: BattleInit }) {
           </div>
         )}
         <button onClick={() => setEmotes((v) => !v)} className="grid size-12 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-2xl shadow-[0_3px_0_#12131c] active:translate-y-0.5" aria-label="감정 표현 (T)">😊</button>
-      </div>
+      </div>}
 
       {myInfo.staff && <div className="absolute left-1/2 top-16 -translate-x-1/2 rounded-lg bg-red/80 px-3 py-1 text-xs font-bold">🛡️ 관리자 시험 모드 · 무적 · 특수 기술 무한 · 보상·기록 없음</div>}
-      {meSnap && !meSnap.alive && !banner && (
+      {!spectator && meSnap && !meSnap.alive && !banner && (
         <div className="absolute inset-x-0 top-1/3 text-center">
           <p className="font-display text-4xl" style={outline}>쓰러졌어요!</p>
           <p className="text-sm" style={{ textShadow: '0 1px 2px #000' }}>팀원을 관전하는 중이에요</p>
@@ -255,7 +297,7 @@ function Hud({ init }: { init: BattleInit }) {
           </div>
         </div>
       )}
-      <button className="pointer-events-auto absolute right-2 top-2 rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold shadow" onClick={() => setLeave(true)}>나가기</button>
+      <button className="pointer-events-auto absolute right-2 top-2 rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold shadow" onClick={() => (spectator ? stopWatching() : setLeave(true))}>나가기</button>
       <Confirm
         open={leave} danger title="전투에서 나갈까요?" confirmText="나가기"
         message="지금 나가면 패배로 처리되고 보상을 받을 수 없어요."

@@ -64,6 +64,8 @@ export interface BattleInit {
   difficulty: AiDifficulty | null
   you: string
   players: BattlePlayerInfo[]
+  /** Watching a friend's battle: `you` is the player the camera follows, inputs are ignored. */
+  spectator?: boolean
 }
 
 /** Compact per-player state in a snapshot. */
