@@ -1,3 +1,4 @@
+import { FrameLimiter } from '@/three/FrameLimiter'
 import { Canvas } from '@react-three/fiber'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -53,7 +54,8 @@ export default function ProfilePage() {
         >
           <div className="flex flex-col items-center gap-4 rounded-[1.3rem] p-4 sm:flex-row" style={{ background: bg ? `linear-gradient(135deg, ${bg[0]}, ${bg[1]})` : 'linear-gradient(180deg, #252c73, #161b4f)' }}>
             <div className="h-56 w-44 shrink-0">
-              <Canvas camera={{ position: [0, 1.3, 3.4], fov: 38 }} onCreated={({ camera }) => camera.lookAt(0, 1.1, 0)}>
+              <Canvas frameloop="demand" camera={{ position: [0, 1.3, 3.4], fov: 38 }} onCreated={({ camera }) => camera.lookAt(0, 1.1, 0)}>
+      <FrameLimiter fps={30} />
                 <ambientLight intensity={0.9} />
                 <directionalLight position={[2, 4, 3]} intensity={1.8} />
                 <Character look={lookFromAvatar(p.avatar, p.look.filter((l) => l.category === 'COSMETIC'))} rotation={[0, 0.4, 0]} rightHand={<GlowSword />} />

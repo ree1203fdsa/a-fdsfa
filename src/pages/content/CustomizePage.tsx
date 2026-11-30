@@ -1,3 +1,4 @@
+import { FrameLimiter } from '@/three/FrameLimiter'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -43,7 +44,8 @@ export default function CustomizePage() {
       <ScreenHeader title="캐릭터 꾸미기" sub="CUSTOMIZE" right={<div className="flex gap-2"><Button size="sm" onClick={() => nav('/character')}>캐릭터 만들기</Button><Button size="sm" variant="secondary" onClick={() => setReset(true)}>기본 외형으로</Button></div>} />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="relative h-[42vh] lg:h-auto lg:flex-1">
-          <Canvas camera={{ position: [0, 1.7, 5], fov: 38 }}>
+          <Canvas frameloop="demand" camera={{ position: [0, 1.7, 5], fov: 38 }}>
+      <FrameLimiter fps={30} />
             <ambientLight intensity={0.8} />
             <directionalLight position={[2, 4, 3]} intensity={1.8} />
             <pointLight position={[-3, 2, -2]} color="#ff3048" intensity={8} />

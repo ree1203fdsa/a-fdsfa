@@ -1,3 +1,4 @@
+import { FrameLimiter } from './FrameLimiter'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Sparkles } from '@react-three/drei'
 import { useMemo, useRef } from 'react'
@@ -241,10 +242,11 @@ function Floor() {
 }
 
 export default function LobbyScene({ quality = 'medium', look }: { quality?: 'low' | 'medium' | 'high'; look?: CharacterLook }) {
-  const dpr: [number, number] = quality === 'low' ? [0.7, 1] : quality === 'high' ? [1, 2] : [1, 1.5]
+  const dpr: [number, number] = quality === 'low' ? [0.7, 1] : quality === 'high' ? [1, 1.75] : [1, 1.25]
   return (
     // Framed like the reference art: camera behind and above the hero, looking up past the gate into open sky.
-    <Canvas shadows={quality !== 'low'} dpr={dpr} camera={{ position: [0, 2.7, 6.2], fov: 52 }} gl={{ antialias: quality !== 'low' }} onCreated={({ camera }) => camera.lookAt(0, 4.2, -14)}>
+    <Canvas frameloop="demand" shadows={quality !== 'low'} dpr={dpr} camera={{ position: [0, 2.7, 6.2], fov: 52 }} gl={{ antialias: quality !== 'low' }} onCreated={({ camera }) => camera.lookAt(0, 4.2, -14)}>
+      <FrameLimiter fps={30} />
       <fog attach="fog" args={['#a9c6ff', 34, 90]} />
       <Sky />
       <Clouds />
@@ -337,9 +339,10 @@ function Tree({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
 
 /** Login backdrop: the castle arena seen from the front, a blue and a red hero flanking the centre card. */
 export function LoginScene({ quality = 'medium' }: { quality?: 'low' | 'medium' | 'high' }) {
-  const dpr: [number, number] = quality === 'low' ? [0.7, 1] : [1, 1.5]
+  const dpr: [number, number] = quality === 'low' ? [0.7, 1] : [1, 1.25]
   return (
-    <Canvas shadows={quality !== 'low'} dpr={dpr} camera={{ position: [0, 2.1, 7], fov: 50 }} gl={{ antialias: quality !== 'low' }} onCreated={({ camera }) => camera.lookAt(0, 2.9, -4)}>
+    <Canvas frameloop="demand" shadows={quality !== 'low'} dpr={dpr} camera={{ position: [0, 2.1, 7], fov: 50 }} gl={{ antialias: quality !== 'low' }} onCreated={({ camera }) => camera.lookAt(0, 2.9, -4)}>
+      <FrameLimiter fps={30} />
       <fog attach="fog" args={['#a9c6ff', 34, 90]} />
       <Sky />
       <Clouds />

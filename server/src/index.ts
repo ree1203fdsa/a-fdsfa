@@ -51,7 +51,7 @@ app.get('/api/lan', (_req, res) => {
   res.json({ ips, port: 5180 })
 })
 app.use('/api/support', supportRouter)
-app.use('/api/auth', authRouter)
+app.use('/api/auth', loadUser, authRouter)
 app.use('/api/admin-auth', adminAuthRouter)
 app.use('/api/admin', loadAdmin, adminRouter)
 app.use('/api', loadUser, apiRouter)

@@ -1,3 +1,4 @@
+import { FrameLimiter } from '@/three/FrameLimiter'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useQueryClient } from '@tanstack/react-query'
@@ -129,7 +130,8 @@ export default function CharacterPage() {
       <div className="flex flex-1 flex-col gap-3 px-3 pb-3 sm:px-4 sm:pb-4 lg:flex-row">
         {/* preview */}
         <div className="relative h-[44vh] min-h-72 overflow-hidden rounded-[1.75rem] border-2 border-white/30 bg-[radial-gradient(ellipse_at_50%_35%,#ffffff55,transparent_60%)] lg:h-auto lg:flex-1">
-          <Canvas camera={{ position: [0, 1.6, 5.6], fov: 34 }}>
+          <Canvas frameloop="demand" camera={{ position: [0, 1.6, 5.6], fov: 34 }}>
+      <FrameLimiter fps={30} />
             <hemisphereLight args={['#eef4ff', '#6a60b0', 2]} />
             <directionalLight position={[2, 4, 4]} intensity={2.2} />
             <pointLight position={[-3, 2, -2]} color="#ff3048" intensity={10} />
