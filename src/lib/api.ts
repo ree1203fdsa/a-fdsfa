@@ -37,6 +37,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!res.ok) {
     const d = (data ?? {}) as { error?: string; code?: string }
     if (res.status === 401 && d.code === 'UNAUTHORIZED') window.dispatchEvent(new Event('cw:unauthorized'))
+    if (d.code === 'MAINTENANCE') window.dispatchEvent(new CustomEvent('cw:maintenance', { detail: d.error ?? '점검 중이에요.' }))
     throw new ApiError(res.status, d.error ?? '알 수 없는 오류가 생겼어요.', d.code ?? 'ERROR')
   }
   return data as T

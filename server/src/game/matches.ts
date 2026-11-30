@@ -83,6 +83,8 @@ export async function launchBattle(io: Server, opts: {
       onEnd: (result) => void finishMatch(io, battle, result).catch((e) => console.error('[finishMatch]', e)).finally(() => opts.onDone?.()),
     },
   })
+  battle.damageScale = cfg.damageScale ?? 1
+  battle.hpScale = cfg.hpScale ?? 1
   battles.set(match.id, battle)
   for (const p of opts.players) {
     if (!p.userId) continue

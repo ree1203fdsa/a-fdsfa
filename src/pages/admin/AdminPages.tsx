@@ -129,7 +129,7 @@ function UserDetail({ id, me, onClose }: { id: number; me: AdminMe; onClose: () 
     reports: { id: number; reason: string; reporter: { nickname: string }; status: string; createdAt: string }[]
     adminActs: { id: number; action: string; detail: string; admin: { nickname: string }; createdAt: string }[]
   }>(`/admin/users/${id}`) })
-  const [form, setForm] = useState({ days: 1, reason: '', coins: 0, level: 0 })
+  const [form, setForm] = useState({ days: 1, reason: '', coins: 0, level: 0, nickname: '', slots: 0 })
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['admin', 'user', id] }), qc.invalidateQueries({ queryKey: ['admin', 'users'] })])
   const d = q.data
   return (
@@ -145,6 +145,14 @@ function UserDetail({ id, me, onClose }: { id: number; me: AdminMe; onClose: () 
 
           <div className="space-y-2 rounded-xl bg-white/5 p-3">
             <Field label="처리 사유 (기록에 남아요)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+            {can(me, 'users.suspend') && (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="text-xs">닉네임<input value={form.nickname || d.user.nickname} maxLength={10} onChange={(e) => setForm({ ...form, nickname: e.target.value })} className="ml-2 h-9 w-32 rounded-lg bg-black/30 px-2" /></label>
+                {can(me, 'users.economy') && <label className="text-xs">보관함 칸<input type="number" min={1} max={200} value={form.slots || d.user.inventorySlots} onChange={(e) => setForm({ ...form, slots: Number(e.target.value) })} className="ml-2 h-9 w-20 rounded-lg bg-black/30 px-2" /></label>}
+                <Button size="sm" variant="secondary" onClick={() => act(() => api.post(`/admin/users/${id}/profile`, { ...(form.nickname && form.nickname !== d.user.nickname ? { nickname: form.nickname } : {}), ...(form.slots && form.slots !== d.user.inventorySlots ? { inventorySlots: form.slots } : {}), reason: form.reason }), '회원 정보를 바꿨어요.', refresh)}>정보 저장</Button>
+                <Button size="sm" variant="ghost" onClick={() => confirm('캐릭터 외형을 기본으로 되돌릴까요? 다음 접속 때 캐릭터를 다시 만들어요.') && act(() => api.post(`/admin/users/${id}/profile`, { resetAvatar: true, reason: form.reason }), '캐릭터를 초기화했어요.', refresh)}>캐릭터 초기화</Button>
+              </div>
+            )}
             {can(me, 'users.suspend') && (
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-xs">정지 일수<input type="number" min={1} max={can(me, 'users.ban') ? 365 : 7} value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })} className="ml-2 h-9 w-20 rounded-lg bg-black/30 px-2" /></label>
@@ -187,8 +195,9 @@ function UserDetail({ id, me, onClose }: { id: number; me: AdminMe; onClose: () 
 }
 
 // ── weapons ──
-export function AdminWeapons() {
+export function AdminWeapons({ drawings = false }: { drawings?: boolean }) {
   const me = useMe()
+  const [editing, setEditing] = useState<null | { id: number; name: string; type: WeaponType; stats: Record<string, number> }>(null)
   const qc = useQueryClient()
   const [filter, setFilter] = useState<'all' | 'hidden' | 'deleted'>('all')
   const [q, setQ] = useState('')
@@ -196,20 +205,24 @@ export function AdminWeapons() {
   const list = useQuery({ queryKey: ['admin', 'weapons', filter, q, p], queryFn: () => api.get<{ rows: { id: number; name: string; type: WeaponType; owner: string; previewPng: string; hidden: boolean; deleted: boolean; createdAt: string; stats: Record<string, number> }[]; pages: number }>(`/admin/weapons?page=${p}&filter=${filter}&q=${encodeURIComponent(q)}`) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'weapons'] })
   return (
-    <Section title="⚔️ 무기 관리">
+    <>
+    {!drawings && can(me, 'weapons.delete') && <GiveWeapon />}
+    <Section title={drawings ? '🖼️ 그림 관리' : '⚔️ 무기 관리'}>
+      {drawings && <p className="mb-2 text-xs text-dim">플레이어가 그린 그림을 크게 보고, 부적절한 그림은 숨기거나 삭제해요. 숨긴 그림은 다른 사람에게 보이지 않아요.</p>}
       <div className="mb-3 flex flex-wrap gap-2">
         <Tabs value={filter} onChange={(v) => { setFilter(v); setP(1) }} items={[{ value: 'all', label: '전체' }, { value: 'hidden', label: '숨김' }, { value: 'deleted', label: '삭제됨' }]} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="무기 이름·제작자 검색" className="h-10 flex-1 rounded-xl border border-white/15 bg-black/30 px-3" />
       </div>
       {!list.data ? <Loading /> : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        <div className={cx('grid gap-3', drawings ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6')}>
           {list.data.rows.map((w) => (
             <div key={w.id} className={cx('overflow-hidden rounded-xl border border-white/10 bg-white/5', w.hidden && 'opacity-60')}>
               <img src={w.previewPng} alt="" className="aspect-square w-full bg-white object-contain" />
               <div className="space-y-1 p-2 text-xs">
                 <p className="truncate font-bold">{w.name}</p>
                 <p className="text-dim">{WEAPON_INFO[w.type]?.emoji} {w.owner} · #{w.id}</p>
-                <p className="font-num text-[10px] text-faint">공{w.stats.attack} 속{w.stats.speed} 사{w.stats.range} 방{w.stats.defense}</p>
+                {!drawings && <p className="font-num text-[10px] text-faint">공{w.stats.attack} 속{w.stats.speed} 사{w.stats.range} 방{w.stats.defense}</p>}
+                {!drawings && !w.deleted && can(me, 'weapons.delete') && <Button size="sm" className="w-full" onClick={() => setEditing({ id: w.id, name: w.name, type: w.type, stats: w.stats })}>✏️ 수정</Button>}
                 {!w.deleted && <Button size="sm" variant="secondary" className="w-full" onClick={() => act(() => api.post(`/admin/weapons/${w.id}/hide`, { hidden: !w.hidden, reason: '운영 판단' }), w.hidden ? '숨김을 풀었어요.' : '무기를 숨겼어요.', refresh)}>{w.hidden ? '숨김 해제' : '숨기기'}</Button>}
                 {can(me, 'weapons.delete') && <Button size="sm" variant={w.deleted ? 'ok' : 'danger'} className="w-full" onClick={() => act(() => api.post(`/admin/weapons/${w.id}/delete`, { restore: w.deleted }), w.deleted ? '복구했어요.' : '삭제했어요.', refresh)}>{w.deleted ? '복구' : '삭제'}</Button>}
               </div>
@@ -218,6 +231,42 @@ export function AdminWeapons() {
         </div>
       )}
       <Pager page={p} pages={list.data?.pages ?? 1} onChange={setP} />
+    </Section>
+    {editing && (
+      <Modal open onClose={() => setEditing(null)} title={`무기 수정 #${editing.id}`}>
+        <div className="space-y-2 text-sm">
+          <Field label="이름" value={editing.name} maxLength={16} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          <p className="text-xs font-bold text-dim">종류</p>
+          <div className="flex flex-wrap gap-1">
+            {(Object.keys(WEAPON_INFO) as WeaponType[]).map((t) => <button key={t} onClick={() => setEditing({ ...editing, type: t })} className={cx('rounded-lg border-2 px-2 py-1', editing.type === t ? 'border-accent bg-accent/20' : 'border-white/10')}>{WEAPON_INFO[t].emoji} {WEAPON_INFO[t].name}</button>)}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {([['attack', '공격력'], ['speed', '속도'], ['area', '범위'], ['range', '사거리'], ['weight', '무게'], ['defense', '방어력']] as const).map(([k, l]) => (
+              <Field key={k} label={`${l} (1~100)`} type="number" min={1} max={100} value={editing.stats[k]} onChange={(e) => setEditing({ ...editing, stats: { ...editing.stats, [k]: Number(e.target.value) } })} />
+            ))}
+          </div>
+          <Button className="w-full" onClick={() => act(() => api.patch(`/admin/weapons/${editing.id}`, { name: editing.name, type: editing.type, stats: editing.stats }), '무기를 수정했어요.', () => { setEditing(null); return refresh() })}>저장</Button>
+        </div>
+      </Modal>
+    )}
+    </>
+  )
+}
+
+function GiveWeapon() {
+  const [g, setG] = useState({ userId: '', type: 'sword' as WeaponType, name: '' })
+  return (
+    <Section title="🎁 무기 지급">
+      <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-white/5 p-3 text-sm">
+        <Field label="회원 번호(ID)" type="number" value={g.userId} onChange={(e) => setG({ ...g, userId: e.target.value })} />
+        <label className="text-xs font-bold text-dim">종류
+          <select value={g.type} onChange={(e) => setG({ ...g, type: e.target.value as WeaponType })} className="mt-1 block h-12 rounded-xl border border-white/15 bg-black/30 px-2 text-text">
+            {(Object.keys(WEAPON_INFO) as WeaponType[]).map((t) => <option key={t} value={t}>{WEAPON_INFO[t].emoji} {WEAPON_INFO[t].name}</option>)}
+          </select>
+        </label>
+        <Field label="무기 이름" value={g.name} maxLength={16} onChange={(e) => setG({ ...g, name: e.target.value })} />
+        <Button disabled={!g.userId || !g.name.trim()} onClick={() => act(() => api.post('/admin/weapons/give', { userId: Number(g.userId), type: g.type, name: g.name.trim() }), '무기를 보냈어요. 플레이어에게 알림이 가요.', () => setG({ ...g, name: '' }))}>보내기</Button>
+      </div>
     </Section>
   )
 }
@@ -411,10 +460,10 @@ export function AdminGame() {
   const q = useQuery({ queryKey: ['admin', 'game'], queryFn: () => api.get<{
     rooms: { code: string; status: string; isPublic: boolean; mapId: string; members: string[] }[]
     battles: { matchId: number; mode: string; mapId: string; difficulty: string | null; time: number; score: { RED: number; BLUE: number }; players: string[] }[]
-    battle: { durationSec: number; respawn: boolean; enabledMaps: string[]; maxFriendRewardsCount: number }
+    battle: { durationSec: number; respawn: boolean; enabledMaps: string[]; maxFriendRewardsCount: number; damageScale?: number; hpScale?: number }
     rewards: RewardConfig
   }>('/admin/game'), refetchInterval: 5000 })
-  const [battle, setBattle] = useState<null | { durationSec: number; respawn: boolean; enabledMaps: string[]; maxFriendRewardsCount: number }>(null)
+  const [battle, setBattle] = useState<null | { durationSec: number; respawn: boolean; enabledMaps: string[]; maxFriendRewardsCount: number; damageScale?: number; hpScale?: number }>(null)
   const [rewards, setRewards] = useState<RewardConfig | null>(null)
   if (!q.data) return <Loading />
   const b = battle ?? q.data.battle
@@ -447,6 +496,11 @@ export function AdminGame() {
           <div className="space-y-2 rounded-2xl bg-white/5 p-3 text-sm">
             <Field label="전투 시간 (초, 60~900)" type="number" value={b.durationSec} onChange={(e) => setBattle({ ...b, durationSec: Number(e.target.value) })} />
             <Field label="친구 추가 보상 최대 인원" type="number" value={b.maxFriendRewardsCount} onChange={(e) => setBattle({ ...b, maxFriendRewardsCount: Number(e.target.value) })} />
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="대미지 배율 (0.25~4, 기본 1)" type="number" step="0.05" value={b.damageScale ?? 1} onChange={(e) => setBattle({ ...b, damageScale: Number(e.target.value) })} />
+              <Field label="체력 배율 (0.25~4, 기본 1)" type="number" step="0.05" value={b.hpScale ?? 1} onChange={(e) => setBattle({ ...b, hpScale: Number(e.target.value) })} />
+            </div>
+            <p className="text-xs text-dim">대미지를 올리면 전투가 빨리 끝나고, 체력을 올리면 오래 버텨요. 다음 전투부터 적용돼요.</p>
             <p className="text-xs font-bold text-dim">사용할 맵</p>
             <div className="flex flex-wrap gap-1.5">
               {Object.keys(MAPS).map((m) => (
@@ -582,6 +636,8 @@ export function AdminServer() {
   const staff = useQuery({ queryKey: ['admin', 'staff'], queryFn: () => api.get<UserRow[]>('/admin/staff'), enabled: can(me, 'users.role') })
   return (
     <>
+      {can(me, 'server') && <MaintenancePanel />}
+      {can(me, 'notices') && <AlertPanel />}
       <Section title="🖥️ 서버 상태">
         {!s.data ? <Loading /> : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -604,6 +660,7 @@ export function AdminServer() {
           <p className="mt-1 text-xs text-dim">등급은 "회원 관리"에서 회원을 눌러 바꿀 수 있어요. 최고 관리자 &gt; 관리자 &gt; 운영자 &gt; 모더레이터 순이에요.</p>
         </Section>
       )}
+      {can(me, 'users.role') && <PermissionPanel />}
       {can(me, 'logs') && (
         <Section title="📝 관리자 활동 기록">
           {!logs.data ? <Loading /> : (
@@ -614,5 +671,88 @@ export function AdminServer() {
         </Section>
       )}
     </>
+  )
+}
+
+// ── 점검 모드 ──
+function MaintenancePanel() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['admin', 'maintenance'], queryFn: () => api.get<{ on: boolean; message: string; since: string | null }>('/admin/maintenance') })
+  const [msg, setMsg] = useState<string | null>(null)
+  if (!q.data) return <Loading />
+  const text = msg ?? q.data.message
+  const save = (on: boolean) => act(() => api.put('/admin/maintenance', { on, message: text }), on ? '점검 모드를 켰어요. 운영진만 게임에 들어올 수 있어요.' : '점검 모드를 껐어요.', () => qc.invalidateQueries({ queryKey: ['admin', 'maintenance'] }))
+  return (
+    <Section title="🛠️ 점검 모드">
+      <div className={cx('space-y-2 rounded-2xl p-3 text-sm', q.data.on ? 'border-2 border-[#ff9f1c] bg-[#ff9f1c]/15' : 'bg-white/5')}>
+        <p className="font-bold">{q.data.on ? `🟠 지금 점검 중이에요 (${fmt(q.data.since)}부터). 운영진만 게임을 쓸 수 있어요.` : '🟢 정상 운영 중이에요.'}</p>
+        <Field label="점검 안내 문구 (플레이어에게 보여요)" value={text} onChange={(e) => setMsg(e.target.value)} maxLength={200} />
+        <div className="flex gap-2">
+          {q.data.on ? (
+            <>
+              <Button className="flex-1" variant="ok" onClick={() => save(false)}>점검 끝내기</Button>
+              <Button variant="secondary" onClick={() => save(true)}>문구만 바꾸기</Button>
+            </>
+          ) : (
+            <Button className="flex-1" variant="danger" onClick={() => confirm('점검 모드를 켤까요? 운영진이 아닌 플레이어는 게임을 쓸 수 없게 돼요.') && save(true)}>점검 시작</Button>
+          )}
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+// ── 긴급 알림 ──
+function AlertPanel() {
+  const [a, setA] = useState({ title: '', message: '', level: 'warning' as 'info' | 'warning' | 'danger' })
+  return (
+    <Section title="🚨 긴급 알림">
+      <div className="space-y-2 rounded-2xl bg-white/5 p-3 text-sm">
+        <p className="text-xs text-dim">지금 접속한 모든 플레이어 화면에 큰 알림 창이 바로 떠요. 오래 남길 내용은 공지사항을 쓰세요.</p>
+        <Field label="제목" value={a.title} onChange={(e) => setA({ ...a, title: e.target.value })} maxLength={40} />
+        <Field label="내용" value={a.message} onChange={(e) => setA({ ...a, message: e.target.value })} maxLength={300} />
+        <div className="flex gap-1.5">
+          {([['info', '💬 안내'], ['warning', '⚠️ 주의'], ['danger', '🚨 긴급']] as const).map(([v, l]) => (
+            <button key={v} onClick={() => setA({ ...a, level: v })} className={cx('rounded-lg border-2 px-2 py-1 font-bold', a.level === v ? 'border-accent bg-accent/20' : 'border-white/10')}>{l}</button>
+          ))}
+        </div>
+        <Button className="w-full" variant="danger" disabled={!a.title.trim() || !a.message.trim()} onClick={() => confirm('모든 접속자에게 긴급 알림을 보낼까요?') && act(() => api.post('/admin/alert', a), '지금 접속한 모든 플레이어에게 보냈어요.', () => setA({ ...a, title: '', message: '' }))}>📣 모두에게 보내기</Button>
+      </div>
+    </Section>
+  )
+}
+
+// ── 관리자 권한 설정 ──
+const ROLE_ORDER = ['MODERATOR', 'OPERATOR', 'ADMIN', 'SUPER_ADMIN'] as const
+function PermissionPanel() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['admin', 'permissions'], queryFn: () => api.get<{ permissions: { key: string; name: string; role: string; defaultRole: string; locked: boolean }[] }>('/admin/permissions') })
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  if (!q.data) return <Loading />
+  const cur = draft ?? Object.fromEntries(q.data.permissions.map((p) => [p.key, p.role]))
+  return (
+    <Section title="🔐 관리자 권한 설정">
+      <p className="mb-2 text-xs text-dim">각 기능을 쓸 수 있는 가장 낮은 등급을 정해요. 그보다 높은 등급도 모두 쓸 수 있어요. "운영진 등급·권한 설정"은 항상 최고 관리자만 쓸 수 있어요.</p>
+      <Table head={['기능', ...ROLE_ORDER.map((r) => ROLE_NAMES[r as keyof typeof ROLE_NAMES]), '기본']}>
+        {q.data.permissions.map((p) => (
+          <tr key={p.key}>
+            <td className="px-3 py-2 font-bold">{p.name}</td>
+            {ROLE_ORDER.map((r) => {
+              const allowed = ROLE_ORDER.indexOf(r) >= ROLE_ORDER.indexOf(cur[p.key] as (typeof ROLE_ORDER)[number])
+              return (
+                <td key={r} className="px-3 py-2 text-center">
+                  <button disabled={p.locked} onClick={() => setDraft({ ...cur, [p.key]: r })} className={cx('size-7 rounded-lg border-2 font-bold', allowed ? 'border-ok bg-ok/25' : 'border-white/10', cur[p.key] === r && 'ring-2 ring-accent', p.locked && 'opacity-60')} title={`${ROLE_NAMES[r as keyof typeof ROLE_NAMES]}부터 허용`}>{allowed ? '✓' : ''}</button>
+                </td>
+              )
+            })}
+            <td className="px-3 py-2 text-xs text-dim">{ROLE_NAMES[p.defaultRole as keyof typeof ROLE_NAMES]}</td>
+          </tr>
+        ))}
+      </Table>
+      <div className="mt-2 flex gap-2">
+        <Button disabled={!draft} onClick={() => act(() => api.put('/admin/permissions', { permissions: cur }), '권한 설정을 저장했어요.', () => { setDraft(null); return qc.invalidateQueries({ queryKey: ['admin', 'permissions'] }) })}>저장</Button>
+        <Button variant="secondary" onClick={() => setDraft(Object.fromEntries(q.data.permissions.map((p) => [p.key, p.defaultRole])))}>기본값으로</Button>
+      </div>
+    </Section>
   )
 }

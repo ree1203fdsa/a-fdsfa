@@ -1,19 +1,21 @@
+import type { Role } from '../../../shared/constants.ts'
 import { statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Router, type Request } from 'express'
 import { z } from 'zod'
-import { MISSION_GOALS, ROLES } from '../../../shared/constants.ts'
+import { MISSION_GOALS, ROLES, WEAPON_INFO, WEAPON_TYPES, type WeaponType } from '../../../shared/constants.ts'
+import { checkNickname, checkWeaponName } from '../../../shared/text.ts'
 import { DEFAULT_BATTLE, DEFAULT_REWARDS, levelFromXp, totalXpForLevel } from '../../../shared/progression.ts'
 import { MAP_IDS } from '../../../shared/maps.ts'
-import { adminView, hasPermission, recoveryCode, requirePerm, roleRank, sha256 } from '../auth.ts'
+import { adminView, hasPermission, recoveryCode, requirePerm, roleRank, sha256, PERMISSIONS, PERMISSION_NAMES, permissionRole, savePermissions, type Permission } from '../auth.ts'
 import { prisma, parseJson } from '../db.ts'
 import { bad, forbidden, idParam, notFound, parse } from '../http.ts'
 import { adminLog, changeCoins, notify } from '../services/economy.ts'
-import { getBattle, getRewards, setBattle, setRewards } from '../services/config.ts'
-import { socketCount } from '../services/hub.ts'
+import { getBattle, getRewards, setBattle, setRewards, getMaintenance, setMaintenance } from '../services/config.ts'
+import { socketCount, emitAll } from '../services/hub.ts'
 import { aiAvailable, VISION_MODEL } from '../services/ai.ts'
-import { activeBattles } from '../game/matches.ts'
+import { activeBattles, botWeapon } from '../game/matches.ts'
 import { activeRooms } from '../realtime/rooms.ts'
 import { onlineCount } from '../realtime/presence.ts'
 import { contestStatus } from './content.ts'
@@ -122,6 +124,30 @@ adminRouter.post('/users/:id/restore', requirePerm('users.suspend'), async (req,
   res.json({ ok: true })
 })
 
+// 회원 정보 수정: nickname, inventory size, reset the character look
+adminRouter.post('/users/:id/profile', requirePerm('users.suspend'), async (req, res) => {
+  const id = parse(idParam, req.params.id)
+  const body = parse(z.object({ nickname: z.string().trim().optional(), inventorySlots: z.number().int().min(1).max(200).optional(), resetAvatar: z.boolean().optional(), reason: z.string().max(200).default('') }), req.body)
+  const u = await prisma.user.findFirst({ where: { id, deletedAt: null } })
+  if (!u) throw notFound('회원을 찾을 수 없어요.')
+  if (roleRank(u.role) >= roleRank(me(req).role) && u.id !== me(req).id) throw forbidden('같거나 높은 등급의 운영진 정보는 바꿀 수 없어요.')
+  if (body.inventorySlots !== undefined && !hasPermission(me(req).role, 'users.economy')) throw forbidden('보관함 칸 수를 바꿀 권한이 없어요.')
+  const data: Record<string, unknown> = {}
+  if (body.nickname && body.nickname !== u.nickname) {
+    const e = checkNickname(body.nickname)
+    if (e) throw bad(e)
+    if (await prisma.user.findFirst({ where: { nickname: body.nickname, NOT: { id } } })) throw bad('이미 쓰는 닉네임이에요.')
+    data.nickname = body.nickname
+  }
+  if (body.inventorySlots !== undefined) data.inventorySlots = body.inventorySlots
+  if (body.resetAvatar) data.avatar = '{}'
+  if (!Object.keys(data).length) throw bad('바꿀 내용이 없어요.')
+  await prisma.user.update({ where: { id }, data })
+  if (data.nickname) await notify(prisma, id, 'SYSTEM', `운영진이 닉네임을 '${String(data.nickname)}'(으)로 바꿨어요.`, body.reason)
+  await adminLog(prisma, me(req).id, '회원 정보 수정', 'USER', id, `${JSON.stringify(data)} ${body.reason}`)
+  res.json({ ok: true })
+})
+
 adminRouter.post('/users/:id/coins', requirePerm('users.economy'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const u = await prisma.user.findUnique({ where: { id } })
@@ -209,6 +235,43 @@ adminRouter.post('/weapons/:id/delete', requirePerm('weapons.delete'), async (re
   await prisma.weapon.update({ where: { id }, data: { deletedAt: restore ? null : new Date() } })
   await adminLog(prisma, me(req).id, restore ? '무기 복구' : '무기 삭제', 'WEAPON', id)
   res.json({ ok: true })
+})
+
+// 무기 수정: name, type and stats (weapon balance fixes)
+const statN = z.number().int().min(1).max(100)
+adminRouter.patch('/weapons/:id', requirePerm('weapons.delete'), async (req, res) => {
+  const id = parse(idParam, req.params.id)
+  const body = parse(z.object({
+    name: z.string().trim().min(1).max(16).optional(),
+    type: z.enum(WEAPON_TYPES as unknown as [WeaponType, ...WeaponType[]]).optional(),
+    stats: z.object({ attack: statN, speed: statN, area: statN, range: statN, weight: statN, defense: statN }).optional(),
+  }), req.body)
+  if (body.name && checkWeaponName(body.name)) throw bad(checkWeaponName(body.name)!)
+  const w = await prisma.weapon.findUnique({ where: { id } })
+  if (!w) throw notFound('무기를 찾을 수 없어요.')
+  await prisma.weapon.update({ where: { id }, data: { ...(body.name ? { name: body.name } : {}), ...(body.type ? { type: body.type } : {}), ...(body.stats ?? {}) } })
+  await adminLog(prisma, me(req).id, '무기 수정', 'WEAPON', id, JSON.stringify(body))
+  res.json({ ok: true })
+})
+
+// 무기 추가: give a player a ready-made weapon of a type
+adminRouter.post('/weapons/give', requirePerm('weapons.delete'), async (req, res) => {
+  const body = parse(z.object({ userId: z.number().int().positive(), type: z.enum(WEAPON_TYPES as unknown as [WeaponType, ...WeaponType[]]), name: z.string().trim().min(1).max(16) }), req.body)
+  if (checkWeaponName(body.name)) throw bad(checkWeaponName(body.name)!)
+  const u = await prisma.user.findFirst({ where: { id: body.userId, deletedAt: null } })
+  if (!u) throw notFound('회원을 찾을 수 없어요.')
+  const b = botWeapon(body.type, Math.floor(Math.random() * 1000))
+  const w = await prisma.weapon.create({
+    data: {
+      userId: u.id, name: body.name, type: body.type, strokes: JSON.stringify(b.strokes), paperId: b.paperId, previewPng: '',
+      modelParams: JSON.stringify(b.params), analysis: '{}', toolsUsed: JSON.stringify(['ballpoint']),
+      attack: b.stats.attack, speed: b.stats.speed, area: b.stats.area, range: b.stats.range, weight: b.stats.weight, defense: b.stats.defense,
+      special: WEAPON_INFO[body.type].special,
+    },
+  })
+  await notify(prisma, u.id, 'REWARD', `🎁 운영진이 무기 '${body.name}'을(를) 선물했어요!`, '무기 보관함에서 확인해 보세요.')
+  await adminLog(prisma, me(req).id, '무기 지급', 'USER', u.id, `${body.type} ${body.name} (#${w.id})`)
+  res.json({ ok: true, id: w.id })
 })
 
 // ── shop ──
@@ -351,7 +414,7 @@ adminRouter.post('/battles/:id/end', requirePerm('game'), async (req, res) => {
 })
 
 adminRouter.put('/config/battle', requirePerm('game'), async (req, res) => {
-  const body = parse(z.object({ durationSec: z.number().int().min(60).max(900), respawn: z.boolean(), enabledMaps: z.array(z.enum(MAP_IDS as [string, ...string[]])).min(1), maxFriendRewardsCount: z.number().int().min(0).max(100) }), req.body)
+  const body = parse(z.object({ durationSec: z.number().int().min(60).max(900), respawn: z.boolean(), enabledMaps: z.array(z.enum(MAP_IDS as [string, ...string[]])).min(1), maxFriendRewardsCount: z.number().int().min(0).max(100), damageScale: z.number().min(0.25).max(4).default(1), hpScale: z.number().min(0.25).max(4).default(1) }), req.body)
   await setBattle({ ...DEFAULT_BATTLE, ...body })
   await adminLog(prisma, me(req).id, '전투 설정 변경', 'CONFIG', 'battle', JSON.stringify(body))
   res.json({ ok: true })
@@ -431,6 +494,39 @@ adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
     dbMs: Date.now() - t, dbMb: Math.round((dbBytes / 1048576) * 10) / 10, sockets: socketCount(), online: onlineCount(),
     rooms: activeRooms().length, battles: activeBattles().length, ai: { model: VISION_MODEL, available: await aiAvailable() },
   })
+})
+
+adminRouter.get('/permissions', requirePerm('users.role'), (_req, res) => {
+  const list = (Object.keys(PERMISSIONS) as Permission[]).map((p) => ({ key: p, name: PERMISSION_NAMES[p], role: permissionRole(p), defaultRole: PERMISSIONS[p], locked: p === 'users.role' }))
+  res.json({ permissions: list })
+})
+
+adminRouter.put('/permissions', requirePerm('users.role'), async (req, res) => {
+  const body = parse(z.object({ permissions: z.record(z.string(), z.string()) }), req.body)
+  await savePermissions(body.permissions as Partial<Record<Permission, Role>>)
+  await adminLog(prisma, me(req).id, '관리자 권한 설정 변경', 'CONFIG', 'permissions', JSON.stringify(body.permissions))
+  res.json({ ok: true })
+})
+
+adminRouter.get('/maintenance', requirePerm('server'), async (_req, res) => {
+  res.json(await getMaintenance())
+})
+
+adminRouter.put('/maintenance', requirePerm('server'), async (req, res) => {
+  const body = parse(z.object({ on: z.boolean(), message: z.string().trim().min(1, '점검 안내 문구를 적어 주세요.').max(200) }), req.body)
+  const m = { on: body.on, message: body.message, since: body.on ? new Date().toISOString() : null }
+  await setMaintenance(m)
+  emitAll('maintenance', m.on ? { message: m.message, since: m.since } : null)
+  await adminLog(prisma, me(req).id, body.on ? '점검 모드 시작' : '점검 모드 종료', 'SERVER', 'maintenance', body.message)
+  res.json(m)
+})
+
+// 긴급 알림: a full-screen popup for everyone online right now
+adminRouter.post('/alert', requirePerm('notices'), async (req, res) => {
+  const body = parse(z.object({ title: z.string().trim().min(1, '제목을 적어 주세요.').max(40), message: z.string().trim().min(1, '내용을 적어 주세요.').max(300), level: z.enum(['info', 'warning', 'danger']).default('warning') }), req.body)
+  emitAll('admin:alert', { ...body, at: new Date().toISOString() })
+  await adminLog(prisma, me(req).id, '긴급 알림 발송', 'NOTICE', 'alert', `${body.title}: ${body.message}`)
+  res.json({ ok: true, sentTo: socketCount() })
 })
 
 adminRouter.get('/logs', requirePerm('logs'), async (req, res) => {

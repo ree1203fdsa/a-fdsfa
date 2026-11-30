@@ -30,3 +30,9 @@ export const getBattle = async () => {
   return cfg
 }
 export const setBattle = (v: BattleConfig) => set('battle', v)
+
+// ── 점검 모드 ──
+export interface Maintenance { on: boolean; message: string; since: string | null }
+const DEFAULT_MAINTENANCE: Maintenance = { on: false, message: '더 재미있는 게임을 위해 점검 중이에요. 잠시 후 다시 들어와 주세요!', since: null }
+export const getMaintenance = () => get<Maintenance>('maintenance', DEFAULT_MAINTENANCE)
+export const setMaintenance = (v: Maintenance) => set('maintenance', v)

@@ -62,6 +62,10 @@ export interface BattleConfig {
   respawn: boolean
   enabledMaps: string[]
   maxFriendRewardsCount: number
+  /** 1 = normal. Bigger damage scale = faster fights. */
+  damageScale?: number
+  /** 1 = normal. Bigger HP scale = everyone survives longer. */
+  hpScale?: number
 }
 
 export const DEFAULT_BATTLE: BattleConfig = {
@@ -69,6 +73,8 @@ export const DEFAULT_BATTLE: BattleConfig = {
   respawn: false,
   enabledMaps: ['arena', 'forest', 'desert', 'ice', 'space', 'volcano', 'castle', 'park', 'candy'],
   maxFriendRewardsCount: 10,
+  damageScale: 1,
+  hpScale: 1,
 }
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000

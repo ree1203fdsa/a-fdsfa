@@ -125,7 +125,28 @@ export const PERMISSIONS = {
 } as const satisfies Record<string, Role>
 export type Permission = keyof typeof PERMISSIONS
 
-export const hasPermission = (role: string, p: Permission) => (RANK[role as Role] ?? 0) >= RANK[PERMISSIONS[p]]
+/** Minimum role per permission, as changed by the super admin (관리자 권한 설정). Defaults to PERMISSIONS. */
+let permOverrides: Partial<Record<Permission, Role>> = {}
+export const permissionRole = (p: Permission): Role => permOverrides[p] ?? PERMISSIONS[p]
+export const PERMISSION_NAMES: Record<Permission, string> = {
+  dashboard: '대시보드 보기', 'users.view': '회원 조회', 'users.suspend': '회원 정지·해제', 'users.ban': '영구 정지',
+  'users.economy': '코인·XP 지급/회수·우편', 'users.password': '비밀번호 요청 처리', 'users.role': '운영진 등급·권한 설정',
+  'weapons.moderate': '무기·그림 숨기기', 'weapons.delete': '무기 삭제·능력치 수정', shop: '상점 관리', missions: '미션 관리',
+  events: '이벤트 관리', notices: '공지·긴급 알림', contests: '무기 대회 관리', game: '경기·게임 설정', reports: '신고 처리',
+  server: '서버 상태·점검 모드', logs: '활동 기록 보기', support: '문의 답변',
+}
+export async function loadPermissions() {
+  const row = await prisma.gameConfig.findUnique({ where: { key: 'permissions' } })
+  permOverrides = parseJson<Partial<Record<Permission, Role>>>(row?.value, {})
+}
+export async function savePermissions(next: Partial<Record<Permission, Role>>) {
+  // 운영진 등급·권한 설정 always stays with the super admin, so nobody can lock themselves out.
+  const clean: Partial<Record<Permission, Role>> = {}
+  for (const [k, v] of Object.entries(next)) if (k in PERMISSIONS && k !== 'users.role' && (ROLES as readonly string[]).includes(v) && v !== 'USER') clean[k as Permission] = v as Role
+  await prisma.gameConfig.upsert({ where: { key: 'permissions' }, create: { key: 'permissions', value: JSON.stringify(clean) }, update: { value: JSON.stringify(clean) } })
+  permOverrides = clean
+}
+export const hasPermission = (role: string, p: Permission) => (RANK[role as Role] ?? 0) >= RANK[permissionRole(p)]
 export const isStaff = (role: string) => (RANK[role as Role] ?? 0) >= RANK.MODERATOR
 export const roleRank = (role: string) => RANK[role as Role] ?? 0
 

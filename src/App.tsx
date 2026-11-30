@@ -6,6 +6,7 @@ import { RealtimeBridge } from '@/components/RealtimeBridge'
 import { BattleBridge } from '@/components/BattleBridge'
 import { RoomBridge } from '@/components/RoomBridge'
 import { SettingsApplier } from '@/components/SettingsApplier'
+import { SystemOverlays } from '@/components/SystemOverlays'
 import { useAuth } from '@/stores/auth'
 import LoginPage from '@/pages/auth/LoginPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
@@ -73,7 +74,7 @@ const adminPage = <K extends 'AdminDashboard' | 'AdminUsers' | 'AdminWeapons' | 
   lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m[k] as unknown as React.ComponentType<object> })))
 const AdminDashboard = adminPage('AdminDashboard')
 const AdminUsers = adminPage('AdminUsers')
-const AdminWeapons = adminPage('AdminWeapons')
+const AdminWeapons = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminWeapons })))
 const AdminShop = adminPage('AdminShop')
 const AdminCrud = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminCrud })))
 const AdminGame = adminPage('AdminGame')
@@ -131,6 +132,7 @@ export default function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="weapons" element={<AdminWeapons />} />
+          <Route path="drawings" element={<AdminWeapons drawings />} />
           <Route path="shop" element={<AdminShop />} />
           <Route path="missions" element={<AdminCrud kind="missions" />} />
           <Route path="events" element={<AdminCrud kind="events" />} />
@@ -147,6 +149,7 @@ export default function App() {
       <BattleBridge />
       <RoomBridge />
       <SettingsApplier />
+      <SystemOverlays />
       <Toasts />
     </>
   )

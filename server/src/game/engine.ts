@@ -66,6 +66,9 @@ export class Battle {
   readonly mode: 'AI' | 'FRIEND'
   readonly map: MapDef
   readonly durationSec: number
+  /** Admin game settings: damage and HP multipliers. */
+  damageScale = 1
+  hpScale = 1
   readonly difficulty: AiDifficulty | null
   readonly fighters: Fighter[]
   time = 0
@@ -470,7 +473,7 @@ export class Battle {
       this.events.push({ e: 'hit', from: from.id, to: to.id, dmg: 0, x: to.x, y: to.y + 1.2, z: to.z, blocked: true, crit: false })
       return
     }
-    let dmg = raw
+    let dmg = (raw * this.damageScale) / this.hpScale
     let blocked = false
     if (this.time < to.shieldUntil) dmg *= 0.3
     if (to.input.block && to.prof.style === 'melee' && this.time >= to.stunUntil) {

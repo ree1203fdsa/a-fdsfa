@@ -15,6 +15,7 @@ const NAV: [string, string, string, string][] = [
   ['/admin', '📊', '대시보드', 'dashboard'],
   ['/admin/users', '👥', '회원 관리', 'users.view'],
   ['/admin/weapons', '⚔️', '무기 관리', 'weapons.moderate'],
+  ['/admin/drawings', '🖼️', '그림 관리', 'weapons.moderate'],
   ['/admin/shop', '🛒', '상점 관리', 'shop'],
   ['/admin/missions', '🎯', '미션 관리', 'missions'],
   ['/admin/events', '🎊', '이벤트 관리', 'events'],
