@@ -8,18 +8,26 @@ export class ApiError extends Error {
   }
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch('/api' + path, {
-      method,
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', 'x-requested-with': 'colorwars' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, '인터넷 연결을 확인해 주세요. 서버와 연결할 수 없어요.', 'NETWORK')
+  let res: Response | null = null
+  // A momentary gateway hiccup (502/503/504 or a dropped connection) is retried a couple of times.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      res = await fetch('/api' + path, {
+        method,
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-requested-with': 'colorwars' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      if (![502, 503, 504].includes(res.status) || attempt === 2) break
+    } catch {
+      if (attempt === 2) throw new ApiError(0, '인터넷 연결을 확인해 주세요. 서버와 연결할 수 없어요.', 'NETWORK')
+    }
+    await wait(400 * (attempt + 1))
   }
+  if (!res) throw new ApiError(0, '인터넷 연결을 확인해 주세요. 서버와 연결할 수 없어요.', 'NETWORK')
   let data: unknown = null
   try {
     data = await res.json()
