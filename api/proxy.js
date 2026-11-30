@@ -53,7 +53,18 @@ function forward(ip, req, body) {
   })
 }
 
+/** Original /api/... path: Vercel rewrites /api/* to this function with the path in ?__path=. */
+function upstreamPath(req) {
+  const u = new URL(req.url, 'http://x')
+  const p = u.searchParams.get('__path')
+  if (p === null) return req.url
+  u.searchParams.delete('__path')
+  const qs = u.searchParams.toString()
+  return '/api/' + p + (qs ? '?' + qs : '')
+}
+
 export default async function handler(req, res) {
+  req.url = upstreamPath(req)
   const body = ['GET', 'HEAD'].includes(req.method) ? Buffer.alloc(0) : await readBody(req)
   let lastErr = null
   for (let attempt = 0; attempt < 4; attempt++) {
