@@ -1,3 +1,4 @@
+import { firebaseReady } from '@shared/firebase'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Field, PasswordField, Tabs } from '@/components/ui'
@@ -104,6 +105,52 @@ function RequestReset() {
 }
 
 function EmailReset() {
+  return firebaseReady() ? <FirebaseEmailReset /> : <CodeEmailReset />
+}
+
+function FirebaseEmailReset() {
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  async function send(e: FormEvent) {
+    e.preventDefault()
+    setLoading(true)
+    setError(null)
+    try {
+      const { sendEmailLink, linkError } = await import('@/lib/firebaseLink')
+      try {
+        await sendEmailLink(email.trim(), 'reset')
+      } catch (err) {
+        throw new Error(linkError(err))
+      }
+      setSent(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+  if (sent)
+    return (
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p className="text-5xl">📨</p>
+        <p className="font-display text-xl">링크를 보냈어요</p>
+        <p className="text-sm text-dim"><b>{email}</b>로 온 메일의 링크를 누르면 새 비밀번호를 정하는 화면이 열려요. 메일이 안 보이면 스팸함을 확인해 주세요.</p>
+        <button onClick={() => setSent(false)} className="text-sm text-dim underline">다시 보내기</button>
+      </div>
+    )
+  return (
+    <form onSubmit={send} className="flex flex-col gap-4">
+      <p className="text-sm text-dim">설정에서 인증해 둔 이메일 주소를 넣으면, 그 주소로 비밀번호를 다시 정하는 링크를 보내 드려요.</p>
+      <Field label="인증한 이메일 주소" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+      {error && <p className="border-l-4 border-bad bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
+      <Button type="submit" size="lg" loading={loading} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}>링크 받기</Button>
+    </form>
+  )
+}
+
+function CodeEmailReset() {
   const [step, setStep] = useState<'ask' | 'code' | 'done'>('ask')
   const [f, setF] = useState({ username: '', code: '', password: '', confirm: '' })
   const [note, setNote] = useState<string | null>(null)

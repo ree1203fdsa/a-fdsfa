@@ -67,6 +67,7 @@ const ContestPage = lazy(() => import('@/pages/content/ContestPage'))
 const CustomizePage = lazy(() => import('@/pages/content/CustomizePage'))
 const CharacterPage = lazy(() => import('@/pages/content/CharacterPage'))
 const GuildPage = lazy(() => import('@/pages/content/GuildPage'))
+const EmailLinkPage = lazy(() => import('@/pages/auth/EmailLinkPage'))
 const SupportPage = lazy(() => import('@/pages/content/SupportPage'))
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
 const AdminLogin = lazy(() => import('@/pages/admin/AdminLayout').then((m) => ({ default: m.AdminLogin })))
@@ -127,6 +128,7 @@ export default function App() {
         <Route path="/customize" element={<RequireAuth><CustomizePage /></RequireAuth>} />
         <Route path="/character" element={<RequireAuth><CharacterPage /></RequireAuth>} />
         <Route path="/guild" element={<RequireAuth><GuildPage /></RequireAuth>} />
+        <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
         <Route path="/admin" element={<Suspense fallback={<FullLoading />}><AdminLayout /></Suspense>}>
           <Route index element={<AdminDashboard />} />

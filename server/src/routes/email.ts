@@ -8,6 +8,8 @@ import { bad, conflict, parse, rateLimit } from '../http.ts'
 import { meView, sha256 } from '../auth.ts'
 import { notify } from '../services/economy.ts'
 import { codeMail, mailReady, sendMail } from '../services/mail.ts'
+import { verifiedEmailFromToken } from '../services/firebaseAuth.ts'
+import { firebaseReady } from '../../../shared/firebase.ts'
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/
 const CODE_MIN = 15
@@ -50,7 +52,7 @@ export const emailMeRouter = Router()
 
 emailMeRouter.get('/', (req, res) => {
   const u = req.user!
-  res.json({ email: u.email ? mask(u.email) : null, verified: u.emailVerified, mailReady: mailReady() })
+  res.json({ email: u.email ? mask(u.email) : null, verified: u.emailVerified, mailReady: mailReady(), firebase: firebaseReady() })
 })
 
 emailMeRouter.post('/', rateLimit('email-set', 6, 3600_000), async (req, res) => {
@@ -77,6 +79,28 @@ emailMeRouter.post('/verify', rateLimit('email-verify', 20, 3600_000), async (re
   res.json({ ok: true, user: meView(fresh) })
 })
 
+async function proven(idToken: string) {
+  try {
+    return await verifiedEmailFromToken(idToken)
+  } catch (e) {
+    console.warn('[firebase token]', e instanceof Error ? e.message : e)
+    throw bad('이메일 확인 정보가 올바르지 않거나 시간이 지났어요. 메일의 링크를 다시 받아 주세요.')
+  }
+}
+
+// Firebase email link: the player clicked the link Google mailed them, so they own this address.
+emailMeRouter.post('/firebase', rateLimit('email-firebase', 20, 3600_000), async (req, res) => {
+  const { idToken } = parse(z.object({ idToken: z.string().min(20).max(4096) }), req.body)
+  const u = req.user!
+  const email = await proven(idToken)
+  const taken = await prisma.user.findFirst({ where: { email, NOT: { id: u.id } } })
+  if (taken?.emailVerified) throw conflict('다른 계정에서 이미 인증한 이메일이에요.')
+  if (taken) await prisma.user.update({ where: { id: taken.id }, data: { email: null, emailVerified: false } })
+  const fresh = await prisma.user.update({ where: { id: u.id }, data: { email, emailVerified: true } })
+  await notify(prisma, u.id, 'SECURITY', '이메일이 인증되었어요', '비밀번호를 잊으면 이 이메일로 다시 찾을 수 있어요.')
+  res.json({ ok: true, user: meView(fresh) })
+})
+
 emailMeRouter.delete('/', async (req, res) => {
   const u = req.user!
   await prisma.user.update({ where: { id: u.id }, data: { email: null, emailVerified: false } })
@@ -95,6 +119,31 @@ emailResetRouter.post('/request', rateLimit('email-reset', 5, 3600_000), async (
     await deliver(u.email, '비밀번호 재설정 코드', `${u.nickname}님, 비밀번호를 다시 정하려면 아래 코드를 입력해 주세요.`, code)
   }
   res.json({ ok: true, message: '인증된 이메일이 있는 계정이라면 메일로 코드를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.', mailReady: mailReady() })
+})
+
+// Firebase email link reset: the link proves the email, then the player picks a new password.
+emailResetRouter.post('/firebase', rateLimit('email-reset-firebase', 20, 3600_000), async (req, res) => {
+  const body = parse(z.object({ idToken: z.string().min(20).max(4096), password: z.string(), confirm: z.string() }), req.body)
+  const email = await proven(body.idToken)
+  const u = await prisma.user.findFirst({ where: { email, emailVerified: true, deletedAt: null } })
+  if (!u) throw bad('이 이메일로 인증된 계정이 없어요. 설정에서 이메일을 인증한 계정만 이 방법을 쓸 수 있어요.')
+  const e = checkPassword(body.password, u.username)
+  if (e) throw bad(e)
+  if (body.password !== body.confirm) throw bad('새 비밀번호 확인이 일치하지 않아요.')
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(body.password, 10), failedLogins: 0, lockedUntil: null } }),
+    prisma.session.deleteMany({ where: { userId: u.id } }),
+  ])
+  await notify(prisma, u.id, 'SECURITY', '이메일로 비밀번호를 다시 정했어요', '모든 기기에서 로그아웃되었어요. 본인이 아니라면 운영진에게 알려 주세요.')
+  res.json({ ok: true, username: u.username })
+})
+
+// tells the reset page whether the email has an account (only after the link proved ownership)
+emailResetRouter.post('/firebase/check', rateLimit('email-reset-firebase', 20, 3600_000), async (req, res) => {
+  const { idToken } = parse(z.object({ idToken: z.string().min(20).max(4096) }), req.body)
+  const email = await proven(idToken)
+  const u = await prisma.user.findFirst({ where: { email, emailVerified: true, deletedAt: null }, select: { username: true } })
+  res.json({ found: Boolean(u), username: u?.username ?? null })
 })
 
 emailResetRouter.post('/confirm', rateLimit('email-reset-confirm', 20, 3600_000), async (req, res) => {

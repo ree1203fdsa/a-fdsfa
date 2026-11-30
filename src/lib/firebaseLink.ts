@@ -1,0 +1,52 @@
+import { FIREBASE_CONFIG } from '@shared/firebase'
+
+const STORE = 'cw_email_link'
+
+async function auth() {
+  const [{ initializeApp, getApps }, a] = await Promise.all([import('firebase/app'), import('firebase/auth')])
+  const app = getApps()[0] ?? initializeApp(FIREBASE_CONFIG)
+  const au = a.getAuth(app)
+  au.languageCode = 'ko'
+  return { au, a }
+}
+
+/** Asks Firebase (Google) to mail a one-time sign-in link to this address. */
+export async function sendEmailLink(email: string, mode: 'verify' | 'reset') {
+  const { au, a } = await auth()
+  await a.sendSignInLinkToEmail(au, email, { url: `${location.origin}/email-link?mode=${mode}`, handleCodeInApp: true })
+  try {
+    localStorage.setItem(STORE, email)
+  } catch { /* storage unavailable: the link page will ask for the address */ }
+}
+
+export function rememberedEmail() {
+  try {
+    return localStorage.getItem(STORE)
+  } catch {
+    return null
+  }
+}
+
+/** On the page the link opens: proves the address and returns a short-lived ID token for our server. */
+export async function finishEmailLink(email: string): Promise<string | null> {
+  const { au, a } = await auth()
+  if (!a.isSignInWithEmailLink(au, location.href)) return null
+  const cred = await a.signInWithEmailLink(au, email, location.href)
+  const token = await cred.user.getIdToken()
+  await a.signOut(au)
+  try {
+    localStorage.removeItem(STORE)
+  } catch { /* ignore */ }
+  return token
+}
+
+/** Friendly Korean text for Firebase errors. */
+export function linkError(e: unknown) {
+  const code = (e as { code?: string })?.code ?? ''
+  if (code.includes('invalid-email')) return '이메일 주소 형식이 올바르지 않아요.'
+  if (code.includes('invalid-action-code') || code.includes('expired')) return '링크가 이미 쓰였거나 시간이 지났어요. 메일을 다시 받아 주세요.'
+  if (code.includes('too-many-requests') || code.includes('quota')) return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'
+  if (code.includes('unauthorized-continue-uri') || code.includes('unauthorized-domain')) return '이 사이트 주소가 Firebase에 등록되지 않았어요. 운영진에게 알려 주세요.'
+  if (code.includes('operation-not-allowed')) return 'Firebase에서 이메일 링크 로그인이 아직 켜지지 않았어요. 운영진에게 알려 주세요.'
+  return e instanceof Error ? e.message : '알 수 없는 오류가 생겼어요.'
+}

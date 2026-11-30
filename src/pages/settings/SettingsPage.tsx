@@ -340,7 +340,8 @@ function deviceName(ua: string | null) {
 }
 
 function EmailSection() {
-  const q = useQuery({ queryKey: ['my-email'], queryFn: () => api.get<{ email: string | null; verified: boolean; mailReady: boolean }>('/me/email') })
+  const q = useQuery({ queryKey: ['my-email'], queryFn: () => api.get<{ email: string | null; verified: boolean; mailReady: boolean; firebase: boolean }>('/me/email') })
+  const [linkSent, setLinkSent] = useState<string | null>(null)
   const [f, setF] = useState({ email: '', password: '', code: '' })
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -360,9 +361,33 @@ function EmailSection() {
       {!d ? <Loading /> : (
         <div className="space-y-2 text-sm">
           <p className="text-dim">이메일을 인증해 두면 비밀번호를 잊었을 때 메일로 6자리 코드를 받아 다시 정할 수 있어요. 이메일은 다른 플레이어에게 보이지 않아요.</p>
-          {!d.mailReady && <p className="rounded-xl border border-[#ffd23f]/50 bg-[#ffd23f]/10 px-3 py-2 text-[#ffe7a0]">⚙️ 아직 서버에 메일 발송이 설정되지 않아서 지금은 코드를 보낼 수 없어요.</p>}
           {d.email && <p className="font-bold">{d.verified ? '✅' : '⏳'} {d.email} {d.verified ? '(인증됨)' : '(인증 전)'}</p>}
-          {!sentTo ? (
+          {d.firebase ? (
+            linkSent ? (
+              <div className="space-y-2 rounded-xl bg-white/5 p-3">
+                <p>📨 <b>{linkSent}</b>로 인증 링크를 보냈어요. 메일의 <b>링크를 누르면</b> 인증이 끝나요. (스팸함도 확인해 주세요)</p>
+                <p className="text-xs text-dim">링크는 이 브라우저(로그인한 곳)에서 열어야 바로 인증돼요.</p>
+                <Button variant="ghost" onClick={() => setLinkSent(null)}>다른 주소로 보내기</Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} type="email" placeholder={d.verified ? '바꿀 새 이메일 주소' : '이메일 주소'} className="h-11 flex-1 rounded-xl border border-white/15 bg-black/30 px-3 outline-none focus:border-[#4fb8ff]" />
+                <Button loading={busy} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())} onClick={() => void run(async () => {
+                  const { sendEmailLink, linkError } = await import('@/lib/firebaseLink')
+                  try {
+                    await sendEmailLink(f.email.trim(), 'verify')
+                  } catch (e) {
+                    throw new Error(linkError(e))
+                  }
+                  setLinkSent(f.email.trim())
+                  toast.success('인증 링크를 보냈어요. 메일함을 확인해 주세요.')
+                })}>인증 링크 보내기</Button>
+                {d.email && <Button variant="ghost" onClick={() => void run(async () => { await api.del('/me/email'); toast.success('이메일 연결을 해제했어요.'); await q.refetch() })}>해제</Button>}
+              </div>
+            )
+          ) : !d.mailReady ? (
+            <p className="rounded-xl border border-[#ffd23f]/50 bg-[#ffd23f]/10 px-3 py-2 text-[#ffe7a0]">⚙️ 아직 메일 발송이 설정되지 않아서 지금은 인증할 수 없어요.</p>
+          ) : !sentTo ? (
             <div className="space-y-2">
               <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} type="email" placeholder={d.verified ? '바꿀 새 이메일 주소' : '이메일 주소'} className="h-11 w-full rounded-xl border border-white/15 bg-black/30 px-3 outline-none focus:border-[#4fb8ff]" />
               <PasswordField label="본인 확인용 비밀번호" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" />
