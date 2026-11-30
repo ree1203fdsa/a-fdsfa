@@ -14,6 +14,10 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: '#2f6bff',
   },
+  plugins: {
+    // MainActivity pads the app with the system bar sizes itself, so Capacitor must not add its own.
+    SystemBars: { insetsHandling: 'disable' },
+  },
 }
 
 export default config
