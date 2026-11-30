@@ -106,7 +106,7 @@ export function AuthLayout({ children, subtitle, welcome = true }: { children: R
       </div>
 
       {/* top bar */}
-      <div className="relative z-20 flex items-start justify-between gap-3 p-3 sm:p-4">
+      <div className="safe-pt relative z-20 flex items-start justify-between gap-3 p-3 sm:p-4" style={{ ['--pt' as string]: '0.75rem' }}>
         <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#141a3a]/85 py-2 pl-2 pr-4 shadow-lg backdrop-blur">
           <svg viewBox="0 0 32 32" className="size-9 shrink-0 sm:size-11" aria-hidden>
             <path d="M4 12h6l12-7v22l-12-7H4z" fill="#ff3b4e" stroke="#12131c" strokeWidth="2" strokeLinejoin="round" />

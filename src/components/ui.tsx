@@ -300,7 +300,7 @@ export function Progress({ value, max, color = 'bg-accent', className }: { value
 export function ScreenHeader({ title, sub, back = true, right, onBack }: { title: string; sub?: string; back?: boolean; right?: ReactNode; onBack?: () => void }) {
   const nav = useNavigate()
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-[#2f63f0] via-[#2f63f0]/80 to-transparent px-3 pb-4 pt-3 sm:px-4">
+    <header className="safe-pt sticky top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-[#2f63f0] via-[#2f63f0]/80 to-transparent px-3 pb-4 sm:px-4" style={{ ['--pt' as string]: '0.75rem' }}>
       {back && (
         <button
           onClick={() => { sfx.click(); if (onBack) onBack(); else if (window.history.length > 1) nav(-1); else nav('/') }}

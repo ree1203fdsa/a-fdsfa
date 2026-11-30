@@ -82,7 +82,7 @@ export default function MainPage() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(10,12,40,0.55)_100%)]" />
       </div>
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col gap-3 p-3 sm:p-4">
+      <div className="safe-pt safe-pb pointer-events-none relative z-10 flex h-full flex-col gap-3 p-3 sm:p-4" style={{ ['--pt' as string]: '0.75rem', ['--pb' as string]: '0.75rem' }}>
         {/* ── top bar ── */}
         <header className="pointer-events-auto flex flex-wrap items-start gap-2">
           <IconButton label="메뉴" className="!size-10 text-xl sm:!size-12 sm:text-2xl" onClick={() => setMenuOpen(true)}>☰</IconButton>

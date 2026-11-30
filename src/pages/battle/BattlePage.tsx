@@ -165,7 +165,7 @@ function Hud({ init }: { init: BattleInit }) {
   const outline = { WebkitTextStroke: '4px #12131c', paintOrder: 'stroke fill', textShadow: '0 4px 0 #12131c' } as const
 
   return (
-    <div className="pointer-events-none absolute inset-0 text-white">
+    <div className="pointer-events-none absolute inset-x-0 text-white" style={{ top: 'var(--sat)', bottom: 'var(--sab)' }}>
       {Date.now() - hurt < 260 && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(255,0,40,0.5))]" />}
       {hp <= 25 && meSnap?.alive && <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(255,0,40,0.35))]" />}
 
