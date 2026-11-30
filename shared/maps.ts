@@ -207,3 +207,8 @@ export function segmentBlocked(map: MapDef, x0: number, z0: number, x1: number, 
   }
   return false
 }
+
+/** The map a battle uses: a player-drawn one if attached, else a built-in map. */
+export function mapForInit(init: { mapId: string; customMap?: MapDef }): MapDef {
+  return init.customMap ?? MAPS[init.mapId] ?? MAPS.arena
+}

@@ -1,3 +1,4 @@
+import type { MapDef } from './maps.ts'
 import type { Avatar } from './avatar.ts'
 import type { AiDifficulty, Team, WeaponType } from './constants.ts'
 import type { ModelParams, Stroke } from './weapon.ts'
@@ -69,6 +70,8 @@ export interface BattleInit {
   players: BattlePlayerInfo[]
   /** Watching a friend's battle: `you` is the player the camera follows, inputs are ignored. */
   spectator?: boolean
+  /** Player-drawn map (mapId starts with "custom:"). */
+  customMap?: MapDef
 }
 
 /** Compact per-player state in a snapshot. */

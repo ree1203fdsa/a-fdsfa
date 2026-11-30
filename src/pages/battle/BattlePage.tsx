@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
 import { WEAPON_INFO } from '@shared/constants'
-import { MAPS } from '@shared/maps'
+import { mapForInit } from '@shared/maps'
 import { Button, Confirm, cx, Loading } from '@/components/ui'
 import { getSocket } from '@/lib/socket'
 import { useAuth } from '@/stores/auth'
@@ -175,7 +175,7 @@ function Hud({ init }: { init: BattleInit }) {
           <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={outline}>{snap?.score.RED ?? 0}</div>
           <div className={cx('flex flex-col items-center justify-center bg-[#141a3a] px-4 py-0.5', left <= 30 && 'animate-pulse')}>
             <span className={cx('font-num text-2xl font-bold leading-none', left <= 30 && 'text-[#ffd23f]')}>{mm}:{ss}</span>
-            <span className="text-[10px] font-bold text-white/70">{MAPS[init.mapId]?.emoji} {MAPS[init.mapId]?.name}</span>
+            <span className="text-[10px] font-bold text-white/70">{mapForInit(init).emoji} {mapForInit(init).name}</span>
           </div>
           <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={outline}>{snap?.score.BLUE ?? 0}</div>
         </div>
@@ -293,7 +293,7 @@ function Hud({ init }: { init: BattleInit }) {
         <div className="absolute inset-0 grid place-items-center bg-[#0b0f24]/55">
           <div className="text-center">
             <p className="font-display text-6xl text-[#ffd23f]" style={outline}>{countdown ? '준비!' : '불러오는 중...'}</p>
-            <p className="mt-3 inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{MAPS[init.mapId]?.emoji} {MAPS[init.mapId]?.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}</p>
+            <p className="mt-3 inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{mapForInit(init).emoji} {mapForInit(init).name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}</p>
           </div>
         </div>
       )}

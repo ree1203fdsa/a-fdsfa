@@ -13,6 +13,7 @@ import { PlayerMenu, StaffBadge } from '@/components/PlayerMenu'
 import { toast } from '@/stores/toast'
 
 export default function RoomPage() {
+  const roomMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string }[]; public: { id: number; name: string }[] }>('/maps') })
   const nav = useNavigate()
   const me = useAuth((s) => s.user)!
   const room = useRoom((s) => s.room)
@@ -108,6 +109,13 @@ export default function RoomPage() {
                   </button>
                 ))}
               </div>
+              {(roomMaps.data?.mine.length || roomMaps.data?.public.length) ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {[...(roomMaps.data?.mine ?? []), ...(roomMaps.data?.public ?? [])].map((m) => (
+                    <button key={m.id} onClick={() => s.emit('room:settings', { mapId: `custom:${m.id}` })} className={cx('rounded-lg border-2 px-2 py-1 text-sm font-bold', room.mapId === `custom:${m.id}` ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/5')}>🎨 {m.name}</button>
+                  ))}
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2 text-sm">
                 <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.party ? 'border-[#c9a6ff] bg-[#7b5cff]/30' : 'border-white/10')} onClick={() => s.emit('room:settings', { party: !room.party })}>🤝 파티 모드 {room.party ? 'ON' : 'OFF'}</button>
                 {room.party && AI_DIFFICULTIES.map((d) => (
@@ -120,7 +128,7 @@ export default function RoomPage() {
               </div>
             </section>
           )}
-          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.party ? `🤝 파티: 우리 팀 vs AI ${AI_DIFFICULTY_NAMES[(room.aiLevel ?? 'normal') as AiDifficulty]}` : room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
+          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : room.mapId.startsWith('custom:') ? `🎨 ${room.mapName ?? '직접 그린 맵'}` : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.party ? `🤝 파티: 우리 팀 vs AI ${AI_DIFFICULTY_NAMES[(room.aiLevel ?? 'normal') as AiDifficulty]}` : room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
         </div>
 
         <RoomChat />

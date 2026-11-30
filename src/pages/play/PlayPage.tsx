@@ -19,6 +19,7 @@ export default function PlayPage() {
   const [mode, setMode] = useState<'pick' | 'ai'>('pick')
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal')
   const [mapId, setMapId] = useState('random')
+  const myMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string; owner?: string }[]; public: { id: number; name: string; owner?: string }[] }>('/maps') })
   const [teamSize, setTeamSize] = useState<1 | 2>(2)
   const [starting, setStarting] = useState(false)
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
@@ -100,6 +101,19 @@ export default function PlayPage() {
                   </button>
                 ))}
               </div>
+              {(myMaps.data?.mine.length || myMaps.data?.public.length) ? (
+                <>
+                  <p className="pt-1 text-xs font-bold text-dim">🎨 직접 그린 맵</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[...(myMaps.data?.mine ?? []), ...(myMaps.data?.public ?? [])].map((m) => (
+                      <button key={m.id} onClick={() => setMapId(`custom:${m.id}`)} className={cx('rounded-xl border-2 px-2.5 py-1.5 text-sm font-bold', mapId === `custom:${m.id}` ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/5')}>
+                        🎨 {m.name}{m.owner && <span className="ml-1 text-xs text-dim">by {m.owner}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              <button onClick={() => nav('/maps')} className="text-sm font-bold text-accent underline">🗺️ 맵 제작소에서 나만의 맵 그리기</button>
             </section>
             <section className="panel cut-lg space-y-2 p-4">
               <h3 className="font-display text-lg">👥 팀 구성</h3>

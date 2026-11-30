@@ -81,10 +81,10 @@ export class Battle {
   private timer: ReturnType<typeof setInterval> | null = null
   private hooks: BattleHooks
 
-  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks }) {
+  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef }) {
     this.matchId = opts.matchId
     this.mode = opts.mode
-    this.map = MAPS[opts.mapId] ?? MAPS.arena
+    this.map = opts.map ?? MAPS[opts.mapId] ?? MAPS.arena
     this.durationSec = opts.durationSec
     this.difficulty = opts.difficulty
     this.hooks = opts.hooks

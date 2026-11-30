@@ -8,6 +8,7 @@ import { MAPS } from '../../../shared/maps.ts'
 import { filterChat } from '../../../shared/text.ts'
 import { prisma, parseJson } from '../db.ts'
 import { notify } from '../services/economy.ts'
+import { customMapFor } from '../routes/maps.ts'
 import { botAvatar, botWeapon, inBattle, launchBattle, playerAvatar, playerLook, playerWeapon } from '../game/matches.ts'
 import { areFriends, isBlockedEitherWay } from '../routes/friends.ts'
 import { setStatus } from './presence.ts'
@@ -22,6 +23,7 @@ export interface Room {
   isPublic: boolean
   mapId: string
   fillBots: boolean
+  mapName?: string
   /** 파티: every member on RED together, AI players on BLUE. */
   party: boolean
   aiLevel: AiDifficulty
@@ -53,7 +55,7 @@ async function newCode() {
 
 function view(r: Room) {
   return {
-    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, fillBots: r.fillBots, party: r.party, aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
+    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, mapName: r.mapName, fillBots: r.fillBots, party: r.party, aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
     members: r.members, chat: r.chat.slice(-50),
   }
 }
@@ -215,6 +217,15 @@ export function setupRooms(io: Server, socket: Socket) {
     if (o.aiLevel && (AI_DIFFICULTIES as readonly string[]).includes(o.aiLevel)) r.aiLevel = o.aiLevel as AiDifficulty
     if (typeof o.isPublic === 'boolean') r.isPublic = o.isPublic
     if (o.mapId && (MAPS[o.mapId] || o.mapId === 'random')) r.mapId = o.mapId
+    else if (o.mapId && /^custom:\d+$/.test(o.mapId)) {
+      void (async () => {
+        const row = await prisma.customMap.findUnique({ where: { id: Number(o.mapId!.slice(7)) }, select: { id: true, name: true, userId: true, isPublic: true, hidden: true } })
+        if (!row || row.hidden || (row.userId !== userId && !row.isPublic)) return
+        r.mapId = o.mapId!
+        r.mapName = row.name
+        broadcast(io, r)
+      })()
+    }
     if (typeof o.fillBots === 'boolean') r.fillBots = o.fillBots
     void prisma.room.update({ where: { id: r.dbId }, data: { isPublic: r.isPublic, mapId: r.mapId } })
     broadcast(io, r)
@@ -301,9 +312,10 @@ export function setupRooms(io: Server, socket: Socket) {
     void prisma.room.update({ where: { id: r.dbId }, data: { status: 'PLAYING' } })
     broadcast(io, r)
     const mapIds = Object.keys(MAPS)
-    const mapId = r.mapId === 'random' ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
+    const custom = r.mapId.startsWith('custom:') ? await customMapFor(r.mapId, r.hostId) : null
+    const mapId = custom ? custom.id : r.mapId === 'random' || !MAPS[r.mapId] ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
     await launchBattle(io, {
-      mode: 'FRIEND', mapId, difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
+      mode: 'FRIEND', mapId, ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
       onDone: () => {
         // Back to the waiting room after the match.
         if (!rooms.has(r.code)) return

@@ -1,3 +1,4 @@
+import { mapsRouter } from './maps.ts'
 import { emailMeRouter } from './email.ts'
 import { guildsRouter } from './guilds.ts'
 import { Router } from 'express'
@@ -29,6 +30,7 @@ apiRouter.use('/me', meRouter)
 apiRouter.use('/profile', profileRouter)
 apiRouter.use('/friends', friendsRouter)
 apiRouter.use('/guilds', guildsRouter)
+apiRouter.use('/maps', mapsRouter)
 apiRouter.use('/blocks', blocksRouter)
 apiRouter.use('/ranking', rankingRouter)
 apiRouter.use('/codex', codexRouter)

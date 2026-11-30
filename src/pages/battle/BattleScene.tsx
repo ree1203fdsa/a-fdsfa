@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three'
 import { WEAPON_INFO } from '@shared/constants'
 import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
-import { MAPS } from '@shared/maps'
+import { mapForInit } from '@shared/maps'
 import { sfx } from '@/lib/sound'
 import { battleEvents, interpolatedPlayers, interpolatedProjectiles } from '@/stores/battle'
 import { Character, lookFromAvatar, type Pose } from '@/three/Character'
@@ -198,7 +198,7 @@ function CameraRig({ cam, me }: { cam: React.RefObject<CameraState>; me: string 
 }
 
 export function BattleScene({ init, cam, quality }: { init: BattleInit; cam: React.RefObject<CameraState>; quality: 'low' | 'medium' | 'high' }) {
-  const map = MAPS[init.mapId] ?? MAPS.arena
+  const map = mapForInit(init)
   return (
     <>
       <MapView map={map} quality={quality} />
