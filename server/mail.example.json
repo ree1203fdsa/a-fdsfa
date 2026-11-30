@@ -1,0 +1,7 @@
+{
+  "host": "smtp.gmail.com",
+  "port": 465,
+  "user": "보내는Gmail주소@gmail.com",
+  "pass": "구글에서 만든 16자리 앱 비밀번호",
+  "from": "컬러워즈 <보내는Gmail주소@gmail.com>"
+}

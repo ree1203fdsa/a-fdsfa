@@ -16,6 +16,8 @@ model User {
   nickname         String    @unique
   passwordHash     String
   recoveryCodeHash String?
+  email            String?   @unique
+  emailVerified    Boolean   @default(false)
   level            Int       @default(1)
   xp               Int       @default(0)
   coins            Int       @default(0)
@@ -43,6 +45,7 @@ model User {
   deletedAt        DateTime?
 
   sessions          Session[]
+  emailCodes        EmailCode[]
   guildMember       GuildMember?
   guildMessages     GuildMessage[]
   loginHistory      LoginHistory[]
@@ -623,4 +626,20 @@ model GuildMessage {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([guildId, createdAt])
+}
+
+// ── 이메일 인증·비밀번호 찾기 코드 ──
+model EmailCode {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  kind      String
+  email     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
 }

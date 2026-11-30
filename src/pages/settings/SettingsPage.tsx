@@ -244,6 +244,8 @@ function AccountTab() {
         </Button>
       </Section>
 
+      <EmailSection />
+
       <Section title="🛟 복구 코드">
         <p className="text-sm text-dim">비밀번호를 잊었을 때 쓰는 코드예요. 잃어버렸다면 새로 만들 수 있어요. 새로 만들면 예전 코드는 못 써요.</p>
         <Button variant="secondary" onClick={() => setCodeOpen(true)}>새 복구 코드 만들기</Button>
@@ -335,4 +337,63 @@ function deviceName(ua: string | null) {
   if (/Windows/i.test(ua)) return 'Windows PC'
   if (/Mac OS/i.test(ua)) return 'Mac'
   return '기타 기기'
+}
+
+function EmailSection() {
+  const q = useQuery({ queryKey: ['my-email'], queryFn: () => api.get<{ email: string | null; verified: boolean; mailReady: boolean }>('/me/email') })
+  const [f, setF] = useState({ email: '', password: '', code: '' })
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const d = q.data
+  return (
+    <Section title="📧 이메일 인증">
+      {!d ? <Loading /> : (
+        <div className="space-y-2 text-sm">
+          <p className="text-dim">이메일을 인증해 두면 비밀번호를 잊었을 때 메일로 6자리 코드를 받아 다시 정할 수 있어요. 이메일은 다른 플레이어에게 보이지 않아요.</p>
+          {!d.mailReady && <p className="rounded-xl border border-[#ffd23f]/50 bg-[#ffd23f]/10 px-3 py-2 text-[#ffe7a0]">⚙️ 아직 서버에 메일 발송이 설정되지 않아서 지금은 코드를 보낼 수 없어요.</p>}
+          {d.email && <p className="font-bold">{d.verified ? '✅' : '⏳'} {d.email} {d.verified ? '(인증됨)' : '(인증 전)'}</p>}
+          {!sentTo ? (
+            <div className="space-y-2">
+              <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} type="email" placeholder={d.verified ? '바꿀 새 이메일 주소' : '이메일 주소'} className="h-11 w-full rounded-xl border border-white/15 bg-black/30 px-3 outline-none focus:border-[#4fb8ff]" />
+              <PasswordField label="본인 확인용 비밀번호" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" />
+              <div className="flex gap-2">
+                <Button className="flex-1" loading={busy} disabled={!f.email.trim() || !f.password || !d.mailReady} onClick={() => void run(async () => {
+                  const r = await api.post<{ sentTo: string }>('/me/email', { email: f.email, password: f.password })
+                  setSentTo(r.sentTo)
+                  toast.success('인증 코드를 보냈어요. 메일함을 확인해 주세요.')
+                })}>인증 코드 보내기</Button>
+                {d.email && <Button variant="ghost" onClick={() => void run(async () => { await api.del('/me/email'); toast.success('이메일 연결을 해제했어요.'); await q.refetch() })}>연결 해제</Button>}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p>📨 <b>{sentTo}</b>로 보낸 6자리 코드를 입력해 주세요. (15분 안에, 스팸함도 확인해 주세요)</p>
+              <input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '').slice(0, 6) })} inputMode="numeric" placeholder="000000" className="h-12 w-full rounded-xl border border-white/15 bg-black/30 px-3 text-center font-mono text-2xl tracking-[0.5em] outline-none focus:border-[#4fb8ff]" />
+              <div className="flex gap-2">
+                <Button className="flex-1" loading={busy} disabled={f.code.length !== 6} onClick={() => void run(async () => {
+                  const r = await api.post<{ user: Parameters<ReturnType<typeof useAuth.getState>['setUser']>[0] }>('/me/email/verify', { code: f.code })
+                  useAuth.getState().setUser(r.user)
+                  setSentTo(null)
+                  setF({ email: '', password: '', code: '' })
+                  toast.success('이메일을 인증했어요!')
+                  await q.refetch()
+                })}>인증하기</Button>
+                <Button variant="ghost" onClick={() => setSentTo(null)}>다시 보내기</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Section>
+  )
 }

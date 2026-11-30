@@ -7,6 +7,7 @@ import path from 'node:path'
 import { Server } from 'socket.io'
 import { adminAuthRouter, authRouter, isStaff, loadAdmin, loadPermissions, loadUser } from './auth.ts'
 import { getMaintenance } from './services/config.ts'
+import { emailResetRouter } from './routes/email.ts'
 import { prisma } from './db.ts'
 import { errorHandler, HttpError, rateLimit } from './http.ts'
 import { setIo } from './services/hub.ts'
@@ -58,12 +59,13 @@ app.get('/api/status', async (_req, res) => {
 // During maintenance only staff may use the game API (admin center, login and logout stay open).
 app.use('/api', loadUser, async (req, _res, next) => {
   const p = req.path
-  if (p.startsWith('/admin') || p === '/auth/login' || p === '/auth/logout' || p === '/status' || p === '/health') return next()
+  if (p.startsWith('/admin') || p === '/auth/login' || p === '/auth/logout' || p.startsWith('/auth/email-reset') || p === '/status' || p === '/health') return next()
   const m = await getMaintenance()
   if (!m.on || (req.user && isStaff(req.user.role))) return next()
   next(new HttpError(503, m.message, 'MAINTENANCE'))
 })
 app.use('/api/support', supportRouter)
+app.use('/api/auth/email-reset', emailResetRouter)
 app.use('/api/auth', loadUser, authRouter)
 app.use('/api/admin-auth', adminAuthRouter)
 app.use('/api/admin', loadAdmin, adminRouter)
