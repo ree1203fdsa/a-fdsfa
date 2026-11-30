@@ -1,7 +1,7 @@
 import { FrameLimiter } from './FrameLimiter'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Sparkles } from '@react-three/drei'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { BackSide, CanvasTexture, Color, DoubleSide, RepeatWrapping, SRGBColorSpace, type Mesh } from 'three'
 import { Character, GlowSword, type CharacterLook } from './Character'
 
@@ -241,12 +241,31 @@ function Floor() {
   )
 }
 
+/** On tall (portrait) phone screens, pull the camera back and widen it so the hero doesn't fill the screen. */
+function PortraitCamera({ wide, tall }: { wide: { pos: [number, number, number]; fov: number; look: [number, number, number] }; tall: { pos: [number, number, number]; fov: number; look: [number, number, number] } }) {
+  const camera = useThree((s) => s.camera) as import('three').PerspectiveCamera
+  const size = useThree((s) => s.size)
+  const invalidate = useThree((s) => s.invalidate)
+  const portrait = size.height > size.width
+  useEffect(() => {
+    const c = portrait ? tall : wide
+    camera.position.set(...c.pos)
+    camera.fov = c.fov
+    camera.lookAt(...c.look)
+    camera.updateProjectionMatrix()
+    invalidate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portrait, camera])
+  return null
+}
+
 export default function LobbyScene({ quality = 'medium', look }: { quality?: 'low' | 'medium' | 'high'; look?: CharacterLook }) {
   const dpr: [number, number] = quality === 'low' ? [0.7, 1] : quality === 'high' ? [1, 1.75] : [1, 1.25]
   return (
     // Framed like the reference art: camera behind and above the hero, looking up past the gate into open sky.
     <Canvas frameloop="demand" shadows={quality !== 'low'} dpr={dpr} camera={{ position: [0, 2.7, 6.2], fov: 52 }} gl={{ antialias: quality !== 'low' }} onCreated={({ camera }) => camera.lookAt(0, 4.2, -14)}>
       <FrameLimiter fps={30} />
+      <PortraitCamera wide={{ pos: [0, 2.7, 6.2], fov: 52, look: [0, 4.2, -14] }} tall={{ pos: [0, 3.4, 11], fov: 62, look: [0, 3.6, -14] }} />
       <fog attach="fog" args={['#a9c6ff', 34, 90]} />
       <Sky />
       <Clouds />
