@@ -58,11 +58,15 @@ export interface BattlePlayerInfo {
   /** Base look from 캐릭터 만들기 (cosmetics in `look` are drawn on top). */
   avatar?: Avatar
   weapon: BattleWeaponInfo
+  /** 연습장 target dummy: never moves, attacks or falls */
+  dummy?: boolean
 }
 
 export interface BattleInit {
   /** 'paint' = 색칠 땅따먹기 (most floor painted wins, knocked-out players come back) */
   rule?: BattleRule
+  /** 연습장: no rewards, no records, dummies to hit */
+  practice?: boolean
   matchId: number
   mode: 'AI' | 'FRIEND'
   mapId: string

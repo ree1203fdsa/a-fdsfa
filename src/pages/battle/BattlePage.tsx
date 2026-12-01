@@ -5,6 +5,7 @@ import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from
 import { WEAPON_INFO } from '@shared/constants'
 import { mapForInit } from '@shared/maps'
 import { BattleIntro, GoSplash } from './BattleIntro'
+import { PracticePanel } from './PracticePanel'
 import { Button, Confirm, cx, Loading } from '@/components/ui'
 import { getSocket } from '@/lib/socket'
 import { useAuth } from '@/stores/auth'
@@ -292,10 +293,11 @@ function Hud({ init }: { init: BattleInit }) {
       )}
       {!snap && <BattleIntro init={init} countdown={countdown} />}
       <GoSplash started={Boolean(snap)} />
+      {init.practice && snap && <PracticePanel me={init.you} />}
       <button className="pointer-events-auto absolute right-2 top-2 rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold shadow" onClick={() => (spectator ? stopWatching() : setLeave(true))}>나가기</button>
       <Confirm
         open={leave} danger title="전투에서 나갈까요?" confirmText="나가기"
-        message="지금 나가면 패배로 처리되고 보상을 받을 수 없어요."
+        message={init.practice ? '연습장에서 나가요. 기록은 남지 않아요.' : '지금 나가면 패배로 처리되고 보상을 받을 수 없어요.'}
         onCancel={() => setLeave(false)}
         onConfirm={() => {
           getSocket().emit('battle:leave')

@@ -76,6 +76,7 @@ export class Battle {
   started = false
   ended = false
   rule: BattleRule = 'team'
+  practice = false
   /** 색칠 땅따먹기 board: 0 empty, 1 RED, 2 BLUE */
   paint: Uint8Array
   private paintCount = { RED: 0, BLUE: 0 }
@@ -542,6 +543,8 @@ export class Battle {
     }
     dmg = Math.max(1, Math.round(dmg))
     to.hp -= dmg
+    // practice dummies refill instead of falling
+    if (to.info.dummy && to.hp <= 0) to.hp = MAX_HP
     from.damage += dmg
     from.sp = Math.min(100, from.sp + dmg * 0.8 * from.prof.specialRate)
     to.sp = Math.min(100, to.sp + dmg * 0.4)

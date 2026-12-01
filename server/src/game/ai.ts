@@ -42,6 +42,7 @@ interface Memory {
 const memory = new WeakMap<Fighter, Memory>()
 
 export function think(battle: Battle, bot: Fighter) {
+  if (bot.info.dummy) return
   const p = PROFILES[battle.difficulty ?? 'normal']
   const t = battle.time
   let m = memory.get(bot)

@@ -26,6 +26,16 @@ export default function PlayPage() {
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
   const equipped = weapons.data?.weapons.find((w) => w.id === weapons.data?.equippedWeaponId)
 
+  function practice() {
+    setStarting(true)
+    getSocket().emit('battle:start-practice', {}, (r: { ok: boolean; error?: string }) => {
+      if (!r.ok) {
+        setStarting(false)
+        toast.error(r.error ?? '연습장을 열지 못했어요.')
+      }
+    })
+  }
+
   function start() {
     setStarting(true)
     const s = getSocket()
@@ -60,6 +70,11 @@ export default function PlayPage() {
               <span className="text-outline font-display text-3xl">AI와 플레이</span>
               <span className="text-sm font-bold">혼자서 AI와 대결해요. 쉬움부터 전설까지 5단계!</span>
               <Pill className="bg-white/25 text-white">1명 + AI</Pill>
+            </button>
+            <button onClick={practice} disabled={starting} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#ffd23f] to-[#f08a00] p-6 text-left text-[#2a1a00] sm:col-span-2">
+              <span className="text-6xl">🎯</span>
+              <span className="font-display text-3xl">연습장</span>
+              <span className="text-sm font-bold">움직이지 않는 허수아비로 내 무기의 피해량을 시험해요. 기록과 보상은 없어요.</span>
             </button>
           </div>
         ) : (

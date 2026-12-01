@@ -35,6 +35,19 @@ export default function ResultPage() {
   const me = result.players.find((p) => p.id === init.you)
   const outcome = result.reward?.result ?? (result.winner === 'DRAW' ? 'DRAW' : result.winner === me?.team ? 'WIN' : 'LOSS')
   const watched = Boolean(init.spectator)
+  if (init.practice) {
+    return (
+      <div className="bg-arena flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-7xl">🎯</p>
+        <h1 className="text-outline font-display text-5xl">연습 끝!</h1>
+        <p className="text-dim">전체 피해 {me?.damage ?? 0} · 연습장 기록은 남지 않아요</p>
+        <div className="flex w-full max-w-sm gap-2">
+          <Button variant="secondary" className="flex-1" onClick={() => { useBattle.getState().reset(); nav('/') }}>로비로</Button>
+          <Button className="flex-1" onClick={() => { useBattle.getState().reset(); nav('/play') }}>플레이로</Button>
+        </div>
+      </div>
+    )
+  }
   const title = watched ? (result.winner === 'DRAW' ? '무승부' : `${result.winner === 'RED' ? '레드' : '블루'} 팀 승리!`) : outcome === 'WIN' ? '승리!' : outcome === 'LOSS' ? '패배' : '무승부'
   const sorted = [...result.players].sort((a, b) => b.score - a.score)
 
