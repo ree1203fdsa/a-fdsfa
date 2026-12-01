@@ -1,3 +1,4 @@
+import { THEME_REWARD, themeOf } from '@shared/dailyTheme'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -64,6 +65,8 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
   const [params, setParams] = useState<ModelParams | null>(null)
   const [built, setBuilt] = useState(false)
   const [name, setName] = useState(initialName)
+  const today = themeOf()
+  const [themed, setThemed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<{ id: number; tutorialCoins: number; discovered: string[] } | null>(null)
   const [needPick, setNeedPick] = useState(false)
@@ -128,9 +131,10 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
     if (e) return toast.error(e)
     setSaving(true)
     try {
-      const r = await api.post<{ weapon: { id: number }; tutorialCoins: number; discovered: string[] }>('/weapons', {
-        name: finalName, type, strokes, paperId, previewPng: renderPng(strokes, paperId, 256), modelParams: params,
+      const r = await api.post<{ weapon: { id: number }; tutorialCoins: number; discovered: string[]; themeCoins?: number }>('/weapons', {
+        name: finalName, type, strokes, paperId, previewPng: renderPng(strokes, paperId, 256), modelParams: params, theme: themed,
       })
+      if (r.themeCoins) toast.coin(`${today.emoji} 오늘의 주제 완성! 🪙 +${r.themeCoins}`)
       sfx.success()
       onStored()
       setSaved({ id: r.weapon.id, tutorialCoins: r.tutorialCoins, discovered: r.discovered })
@@ -256,6 +260,14 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
             value={name} onChange={(e) => setName(e.target.value)} maxLength={16} placeholder={`나의 ${WEAPON_INFO[type].name}`}
             className="h-12 w-full rounded-xl border-2 border-white/15 bg-black/30 px-3 font-display text-xl outline-none focus:border-accent"
           />
+          <label className={cx('flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3', themed ? 'border-[#ffd23f] bg-[#ffd23f]/15' : 'border-white/10 bg-white/5')}>
+            <input type="checkbox" checked={themed} onChange={(e) => setThemed(e.target.checked)} className="size-5 accent-[#ffd23f]" />
+            <span className="text-3xl">{today.emoji}</span>
+            <span className="min-w-0 flex-1 text-sm">
+              <b>오늘의 주제 "{today.word}"로 그렸어요</b>
+              <span className="block text-xs text-dim">처음 한 번 🪙{THEME_REWARD.createCoins} · 오늘 이 무기로 싸우면 코인 1.5배 + ⭐1</span>
+            </span>
+          </label>
           <div>
             <p className="mb-1 text-xs font-bold text-dim">무기 종류 (바꾸면 능력치가 달라져요)</p>
             <TypePicker value={type} onChange={setType} compact />

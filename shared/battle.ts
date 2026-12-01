@@ -145,7 +145,7 @@ export interface BattleResult {
   durationSec: number
   players: BattleResultPlayer[]
   /** Filled per receiving player. */
-  reward?: { coins: number; xp: number; levelUps: number[]; valid: boolean; result: 'WIN' | 'LOSS' | 'DRAW'; stars?: number }
+  reward?: { coins: number; xp: number; levelUps: number[]; valid: boolean; result: 'WIN' | 'LOSS' | 'DRAW'; stars?: number; themed?: boolean }
 }
 
 export function sanitizeInput(raw: unknown): BattleInput | null {

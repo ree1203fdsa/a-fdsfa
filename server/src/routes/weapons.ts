@@ -1,3 +1,5 @@
+import { kstDateKey } from '../../../shared/progression.ts'
+import { THEME_REWARD, themeOf } from '../../../shared/dailyTheme.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { MAX_PREVIEW_BYTES, TOOL_BY_ID, WEAPON_TYPES, type WeaponType } from '../../../shared/constants.ts'
@@ -95,6 +97,8 @@ const saveSchema = z.object({
   paperId: z.string().default('white'),
   previewPng: pngSchema.default(''),
   modelParams: z.unknown().optional(),
+  /** drawn for today's 그림 주제 */
+  theme: z.boolean().optional(),
 })
 
 weaponsRouter.get('/', async (req, res) => {
@@ -143,6 +147,7 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
     const w = await tx.weapon.create({
       data: {
         userId: user.id, name: body.name.trim(), type: body.type, strokes: JSON.stringify(strokes), paperId: body.paperId,
+        theme: body.theme ? kstDateKey() : null,
         previewPng: body.previewPng, modelParams: JSON.stringify(params), analysis: JSON.stringify(features), toolsUsed: JSON.stringify(used),
         attack: stats.attack, speed: stats.speed, area: stats.area, range: stats.range, weight: stats.weight, defense: stats.defense, special: stats.special,
       },
@@ -163,9 +168,19 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
       await tx.user.update({ where: { id: user.id }, data: { tutorialDone: true } })
       if (tutorial.granted) await notify(tx, user.id, 'REWARD', '첫 무기 완성!', `튜토리얼 보상으로 ${tutorial.coins}코인을 받았어요.`)
     }
-    return { w, discovered, tutorialCoins: tutorial?.granted ? tutorial.coins : 0 }
+    // 오늘의 그림 주제: first themed weapon of the day earns a bonus
+    let themeCoins = 0
+    if (body.theme) {
+      const t = themeOf()
+      const g = await grant(tx, user.id, 'theme:' + t.date, THEME_REWARD.createCoins, THEME_REWARD.createXp, `오늘의 주제 "${t.word}" 그리기`)
+      if (g.granted) {
+        themeCoins = g.coins
+        await notify(tx, user.id, 'REWARD', `${t.emoji} 오늘의 주제 완성!`, `"${t.word}"를 그려서 ${g.coins}코인을 받았어요. 오늘 이 무기로 싸우면 코인이 1.5배예요.`)
+      }
+    }
+    return { w, discovered, tutorialCoins: tutorial?.granted ? tutorial.coins : 0, themeCoins }
   })
-  res.json({ weapon: weaponView(result.w), discovered: result.discovered, tutorialCoins: result.tutorialCoins })
+  res.json({ weapon: weaponView(result.w), discovered: result.discovered, tutorialCoins: result.tutorialCoins, themeCoins: result.themeCoins })
 })
 
 weaponsRouter.patch('/:id', async (req, res) => {

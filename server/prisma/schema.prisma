@@ -147,6 +147,8 @@ model Weapon {
   special     String
   level       Int       @default(1)
   xp          Int       @default(0)
+  /// 오늘의 그림 주제로 만든 무기라면 그날의 날짜 (KST "2026-12-01")
+  theme       String?
   favorite    Boolean   @default(false)
   hidden      Boolean   @default(false)
   hiddenReason String?

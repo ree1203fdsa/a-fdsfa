@@ -1,3 +1,4 @@
+import { kstDateKey } from '../../../shared/progression.ts'
 import type { Server, Socket } from 'socket.io'
 import { sanitizeInput, type BattleInit, type BattlePlayerInfo, type BattleResult, type BattleWeaponInfo } from '../../../shared/battle.ts'
 import { AI_DIFFICULTIES, PALETTE, WEAPON_INFO, WEAPON_TYPES, type AiDifficulty, type Team, type WeaponType } from '../../../shared/constants.ts'
@@ -5,6 +6,7 @@ import { MAPS, type MapDef } from '../../../shared/maps.ts'
 import { customMapFor } from '../routes/maps.ts'
 import { addStars } from '../routes/season.ts'
 import { SEASON_STARS } from '../../../shared/season.ts'
+import { THEME_REWARD } from '../../../shared/dailyTheme.ts'
 import { weaponLevel, weaponLevelBonus, weaponXpFor } from '../../../shared/progression.ts'
 import { randomAvatar, sanitizeAvatar } from '../../../shared/avatar.ts'
 import { analyzeStrokes, autoModelParams, computeStats, presetStrokes, type ModelParams, type Stroke } from '../../../shared/weapon.ts'
@@ -136,6 +138,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
     // Counted only if the player was connected and actually played (not AFK, not an aborted match).
     const valid = Boolean(p.userId) && !f.info.staff && result.reason !== 'abandon' && f.connected && result.durationSec >= 15 && f.inputs >= result.durationSec * 3 && f.lastActiveAt > 0
     let coins = 0, xp = 0, levelUps: number[] = []
+    let themed = false
     if (p.userId) {
       const friendsInMatch = battle.mode === 'FRIEND' && humanIds.length > 1
         ? await prisma.friendship.count({ where: { status: 'ACCEPTED', OR: humanIds.filter((h) => h !== p.userId).flatMap((o) => [{ requesterId: p.userId!, addresseeId: o }, { requesterId: o, addresseeId: p.userId! }]) } })
@@ -143,6 +146,10 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
       if (valid) {
         const base = outcome === 'WIN' ? [rewards.winCoins, rewards.winXp] : outcome === 'LOSS' ? [rewards.lossCoins, rewards.lossXp] : [rewards.drawCoins, rewards.drawXp]
         coins = Math.round((rewards.participateCoins + base[0]) * aiMul * coinBonus)
+        // 오늘의 그림 주제 weapon: coins ×1.5 and a bonus season star
+        const wid = f.info.weapon.weaponId
+        themed = Boolean(wid && (await prisma.weapon.findFirst({ where: { id: wid, userId: p.userId, theme: kstDateKey() }, select: { id: true } })))
+        if (themed) coins = Math.round(coins * THEME_REWARD.battleCoinMul)
         xp = Math.round((rewards.participateXp + base[1]) * aiMul + (friendsInMatch ? rewards.friendPlayXp : 0))
       }
       const r = await prisma.$transaction(async (tx) => {
@@ -173,7 +180,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
-        await addStars(tx, p.userId!, SEASON_STARS[outcome])
+        await addStars(tx, p.userId!, SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0))
         if (outcome === 'WIN') await progress(tx, p.userId!, 'WIN_GAMES', 1)
         if (battle.mode === 'AI') await progress(tx, p.userId!, 'AI_GAMES', 1)
         if (friendsInMatch) await progress(tx, p.userId!, 'PLAY_WITH_FRIENDS', 1)
@@ -188,7 +195,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
       levelUps = r.levelUps
       userBattle.delete(p.userId)
       if (battle.mode === 'AI') setStatus(p.userId, 'online')
-      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] : 0 } } satisfies BattleResult)
+      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0) : 0, themed } } satisfies BattleResult)
       if (!valid && result.reason !== 'abandon' && !f.info.staff) {
         await notify(prisma, p.userId, 'REWARD', '전투 보상을 받지 못했어요', '전투에 거의 참여하지 않았거나 연결이 끊겨서 보상이 지급되지 않았어요.')
       }
