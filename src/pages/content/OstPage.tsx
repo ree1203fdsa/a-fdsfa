@@ -1,0 +1,102 @@
+import { useEffect, useState } from 'react'
+import { cx, ScreenHeader } from '@/components/ui'
+import { OST, playMusic, stopMusic, type TrackName } from '@/lib/music'
+import { audio, sfx } from '@/lib/sound'
+import { useAuth } from '@/stores/auth'
+
+const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+
+/** The 컬러워즈 OST music room: every song of the game, ready to play on loop. */
+export default function OstPage() {
+  const bgm = useAuth((s) => s.user?.settings.bgm ?? 60)
+  const [playing, setPlaying] = useState<TrackName | null>(null)
+  const [startedAt, setStartedAt] = useState(0)
+  const [now, setNow] = useState(() => performance.now())
+
+  // Even if background music is turned off in settings, pressing play here should be heard.
+  const vol = bgm > 0 ? bgm / 100 : 0.6
+
+  const play = (id: TrackName) => {
+    sfx.click()
+    const a = audio()
+    if (!a) return
+    playMusic(a, id, vol)
+    setPlaying(id)
+    setStartedAt(performance.now())
+  }
+  const stop = () => {
+    sfx.click()
+    stopMusic()
+    setPlaying(null)
+  }
+
+  // start with the main theme; the song stops when leaving (the screen's own music takes over)
+  useEffect(() => {
+    const a = audio()
+    if (a) {
+      playMusic(a, 'theme', bgm > 0 ? bgm / 100 : 0.6)
+      setPlaying('theme')
+      setStartedAt(performance.now())
+    }
+    return () => stopMusic()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!playing) return
+    const t = setInterval(() => setNow(performance.now()), 250)
+    return () => clearInterval(t)
+  }, [playing])
+
+  const current = OST.find((t) => t.id === playing)
+  const elapsed = current ? ((now - startedAt) / 1000) % current.seconds : 0
+
+  return (
+    <div className="bg-arena min-h-full pb-10">
+      <ScreenHeader title="OST 음악실" sub="COLOR WARS SOUNDTRACK" />
+      <div className="safe-pb mx-auto max-w-2xl space-y-3 px-3" style={{ ['--pb' as string]: '1rem' }}>
+        <section className="panel cut-lg flex items-center gap-4 p-4">
+          <div className={cx('grid size-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#ff5fa2] via-[#ffd23f] to-[#3ddc84] text-4xl shadow-lg', playing && 'animate-pulse')}>
+            {current?.emoji ?? '🎵'}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-dim">{playing ? '지금 듣는 곡' : '멈춤'}</p>
+            <p className="font-display truncate text-xl">{current?.title ?? '곡을 골라 주세요'}</p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: current ? `${(elapsed / current.seconds) * 100}%` : '0%' }} />
+            </div>
+            <p className="mt-1 text-xs text-dim">{current ? `${fmt(elapsed)} / ${fmt(current.seconds)} · 끝나면 처음부터 다시 나와요` : ' '}</p>
+          </div>
+          {playing && (
+            <button onClick={stop} aria-label="멈추기" className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-2xl active:scale-95">⏹</button>
+          )}
+        </section>
+
+        <p className="px-1 text-sm text-dim">네 곡 모두 같은 <b className="text-white">"컬러워즈 멜로디"</b>로 만들었어요. 화면마다 곡은 달라도 같은 노래처럼 들려요.</p>
+
+        <ul className="space-y-2">
+          {OST.map((t, i) => (
+            <li key={t.id}>
+              <button
+                onClick={() => (playing === t.id ? stop() : play(t.id))}
+                className={cx('panel cut-lg flex w-full items-center gap-3 p-3 text-left transition active:scale-[0.99]', playing === t.id && 'ring-2 ring-accent')}
+              >
+                <span className="w-6 text-center font-display text-lg text-dim">{i + 1}</span>
+                <span className="text-3xl">{t.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold">{t.title}</span>
+                  <span className="block truncate text-xs text-dim">{t.desc}</span>
+                </span>
+                <span className="text-xs text-dim">{fmt(t.seconds)}</span>
+                <span className={cx('grid size-10 shrink-0 place-items-center rounded-full text-lg', playing === t.id ? 'bg-accent text-[#141a3a]' : 'bg-white/10')}>
+                  {playing === t.id ? '⏸' : '▶'}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {bgm <= 0 && <p className="px-1 text-xs text-dim">설정에서 배경음악을 꺼 두셨어요. 이 화면에서만 들리고, 나가면 다시 꺼져요.</p>}
+      </div>
+    </div>
+  )
+}

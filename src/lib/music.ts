@@ -1,11 +1,11 @@
 /**
  * Background music, synthesised live with Web Audio (no audio files).
- * Three original songs: a bright lobby theme, a driving battle theme and a calm workshop theme.
- * Each song is a set of bars (chord + melody line); a lookahead scheduler plays drums, bass,
- * chords, arpeggio and lead on a 16th-note grid, with a soft echo and a limiter on the master bus.
+ * The 컬러워즈 OST: a main theme, a lobby song, a battle song and a calm workshop song.
+ * A lookahead scheduler plays drums, bass, pad, arpeggio, chops and the hook on a 16th-note grid,
+ * with a soft echo and a limiter on the master bus.
  */
 
-export type TrackName = 'lobby' | 'battle' | 'workshop'
+export type TrackName = 'theme' | 'lobby' | 'battle' | 'workshop'
 
 // ───────────────────────── note helpers ─────────────────────────
 
@@ -34,126 +34,211 @@ function line(bar: string): NoteEv[] {
 }
 
 // ───────────────────────── songs ─────────────────────────
+//
+// The 컬러워즈 OST: four original songs that share one short signature motif
+// (the "3-3-2" figure 1 → 3 → 1 → 5), so every screen sounds like the same game.
+// Each song loops through sections: intro → verse with a build-up → hook chorus (twice) → breakdown.
+
+type Hook = 0 | 1 | 2 // 0 none, 1 soft bell, 2 full lead
+interface Section { hook: Hook; arp: boolean; drums: 0 | 1 | 2; chops: boolean; build: boolean; pump: boolean }
+const sec = (hook: Hook, arp: boolean, drums: 0 | 1 | 2, extra: Partial<Section> = {}): Section => ({ hook, arp, drums, chops: false, build: false, pump: false, ...extra })
 
 interface Song {
+  title: string
+  desc: string
+  emoji: string
   bpm: number
   swing: number
+  style: 'pop' | 'drive' | 'lofi'
   chords: number[][]
-  melody: NoteEv[][]
-  /** Which parts play, per 8-bar (or 4-bar) pass of the loop. */
-  sections: { lead: boolean; arp: boolean; drums: 0 | 1 | 2 }[]
-  play: (p: Player, step: number, bar: number, sec: Song['sections'][number], t: number) => void
+  roots: number[]
+  hook: NoteEv[][]
+  leadType: OscillatorType
+  leadOct: number
+  sections: Section[]
 }
 
 const SONGS: Record<TrackName, Song> = {
-  // Bright, bouncy casual theme in C major.
-  lobby: {
-    bpm: 112,
-    swing: 0.08,
+  // Main theme: big, bright and hummable — the motif in C major over C–G–Am–F.
+  theme: {
+    title: '컬러워즈 메인 테마', desc: '로그인 화면에 흐르는 컬러워즈의 대표곡', emoji: '🎨',
+    bpm: 128, swing: 0.04, style: 'pop',
     chords: ['C4 E4 G4', 'B3 D4 G4', 'C4 E4 A4', 'C4 F4 A4', 'C4 E4 G4', 'B3 D4 G4', 'C4 F4 A4', 'B3 D4 G4'].map(chord),
-    melody: [
-      'E5 - G5 - C6 - - - B5 - G5 - E5 - - -',
-      'D5 - - - G5 - B5 - D6 - - - B5 - A5 -',
-      'C6 - - - B5 - A5 - E5 - - - A5 - C6 -',
-      'A5 - - - - - G5 - F5 - - - . . . .',
-      'E5 - G5 - C6 - E6 - D6 - C6 - G5 - - -',
-      'B5 - D6 - - - B5 - G5 - A5 - B5 - - -',
-      'C6 - - - A5 - F5 - A5 - C6 - F6 - - -',
-      'E6 - D6 - - - B5 - D6 - - - . . . .',
+    roots: ['C2', 'G1', 'A1', 'F1', 'C2', 'G1', 'F1', 'G1'].map(midiOf),
+    hook: [
+      'C6 . . E6 . . C6 . G5 - . C6 . D6 . .',
+      'D6 . . G6 . . D6 . B5 - . D6 . E6 . .',
+      'E6 . . A6 . . E6 . C6 - . E6 . D6 . C6',
+      'C6 - - - A5 - - - C6 . D6 . F6 - - -',
+      'C6 . . E6 . . C6 . G5 - . C6 . D6 . .',
+      'D6 . . G6 . . D6 . B5 - . D6 . E6 . .',
+      'F6 . . E6 . . C6 . A5 - . C6 . F6 . E6',
+      'D6 - - - - - B5 - G5 - - - . . . .',
     ].map(line),
+    leadType: 'square', leadOct: -12,
     sections: [
-      { lead: false, arp: true, drums: 1 },
-      { lead: true, arp: false, drums: 2 },
-      { lead: true, arp: true, drums: 2 },
-      { lead: false, arp: true, drums: 2 },
+      sec(1, true, 0, { build: true }),
+      sec(0, true, 1, { chops: true, build: true }),
+      sec(2, false, 2, { chops: true, pump: true }),
+      sec(2, true, 2, { chops: true, pump: true }),
+      sec(1, true, 0, { build: true }),
+      sec(2, true, 2, { chops: true, pump: true }),
     ],
-    play(p, s, bar, sec, t) {
-      const ch = this.chords[bar % 8]
-      const bassRoot = midiOf(['C2', 'G2', 'A2', 'F2', 'C2', 'G2', 'F2', 'G2'][bar % 8])
-      if (sec.drums) {
-        if (s === 0 || s === 8 || (sec.drums === 2 && s === 10)) p.kick(t, 0.9)
-        if (s === 4 || s === 12) p.snare(t, 0.55)
-        if (s % 2 === 0) p.hat(t, s % 4 === 0 ? 0.22 : 0.14, false)
-        if (sec.drums === 2 && s === 14) p.hat(t, 0.18, true)
-      }
-      if ([0, 3, 6, 8, 11, 14].includes(s)) p.bass(t, s === 14 ? bassRoot + 7 : bassRoot + (s === 8 ? 12 : 0), 0.18, 0.5)
-      if (s === 0) p.pad(t, ch, p.bar * 0.98, 0.09)
-      if (sec.arp) {
-        const notes = [...ch, ch[0] + 12]
-        p.pluck(t, notes[[0, 1, 2, 3, 2, 1][s % 6] ?? 0] + 12, 0.12, s % 4 === 0 ? 0.13 : 0.08)
-      }
-      if (sec.lead) for (const n of this.melody[bar % 8]) if (n.s === s) p.lead(t, n.midi - 12, n.len * p.step, 0.17, 'square')
-    },
   },
 
-  // Driving minor-key battle theme.
+  // Lobby: bouncy and catchy, the motif in A minor over Am–F–C–G.
+  lobby: {
+    title: '물감 광장', desc: '메인 화면과 메뉴에서 흐르는 신나는 곡', emoji: '🏰',
+    bpm: 118, swing: 0.06, style: 'pop',
+    chords: ['A3 C4 E4', 'A3 C4 F4', 'G3 C4 E4', 'G3 B3 D4', 'A3 C4 E4', 'A3 C4 F4', 'G3 C4 E4', 'G3 B3 D4'].map(chord),
+    roots: ['A1', 'F1', 'C2', 'G1', 'A1', 'F1', 'C2', 'G1'].map(midiOf),
+    hook: [
+      'A5 . . C6 . . A5 . E5 - . G5 . E5 . .',
+      'A5 . . C6 . . A5 . F5 - . A5 . G5 . .',
+      'G5 . . C6 . . G5 . E5 - . G5 . E5 . D5',
+      'D5 - - - B4 - - - D5 . E5 . G5 - - -',
+      'A5 . . C6 . . A5 . E5 - . G5 . E5 . .',
+      'A5 . . C6 . . A5 . F5 - . A5 . G5 . .',
+      'G5 . . C6 . . E6 . D6 - . C6 . D6 . .',
+      'B5 - - - G5 - - - . . . . . . . .',
+    ].map(line),
+    leadType: 'square', leadOct: -12,
+    sections: [
+      sec(1, true, 1),
+      sec(0, false, 2, { chops: true, build: true }),
+      sec(2, false, 2, { chops: true, pump: true }),
+      sec(2, true, 2, { chops: true, pump: true }),
+      sec(1, true, 0, { build: true }),
+    ],
+  },
+
+  // Battle: fast and driving, galloping bass and a saw lead.
   battle: {
-    bpm: 148,
-    swing: 0,
-    chords: ['A3 C4 E4', 'A3 C4 F4', 'G3 C4 E4', 'G3 B3 D4', 'A3 C4 E4', 'A3 C4 F4', 'G3 B3 D4', 'G#3 B3 E4'].map(chord),
-    melody: [
-      'A4 - C5 - E5 - A5 - G5 - E5 - C5 - D5 -',
-      'C5 - - - A4 - C5 - F5 - - - E5 - C5 -',
-      'E5 - G5 - C6 - - - B5 - G5 - E5 - G5 -',
-      'D5 - - - B4 - D5 - G5 - - - - - . .',
-      'A5 - G5 - E5 - A5 - C6 - B5 - A5 - E5 -',
-      'F5 - - - C5 - F5 - A5 - G5 - F5 - E5 -',
-      'D5 - G5 - B5 - D6 - - - B5 - G5 - D5 -',
-      'E5 - - - G#5 - B5 - E6 - - - - - - -',
+    title: '컬러 배틀', desc: '전투 중에 흐르는 빠르고 강한 곡', emoji: '⚔️',
+    bpm: 150, swing: 0, style: 'drive',
+    chords: ['A3 C4 E4', 'A3 C4 E4', 'F3 A3 C4', 'G3 B3 D4', 'A3 C4 E4', 'A3 C4 E4', 'F3 A3 C4', 'E3 G#3 B3'].map(chord),
+    roots: ['A1', 'A1', 'F1', 'G1', 'A1', 'A1', 'F1', 'E1'].map(midiOf),
+    hook: [
+      'A5 . . C6 . . A5 . E6 - . D6 . C6 . .',
+      'A5 . . C6 . . A5 . G5 - - - E5 . G5 .',
+      'F5 . . A5 . . F5 . C6 - . A5 . F5 . A5',
+      'G5 - - - B5 - - - D6 - - - B5 . G5 .',
+      'A5 . . C6 . . A5 . E6 - . D6 . C6 . .',
+      'A5 . . C6 . . A5 . E6 - - - G6 - E6 .',
+      'F6 - E6 - D6 - C6 - A5 - C6 - D6 - - -',
+      'E6 - - - B5 - - - G#5 - - - E5 - - -',
     ].map(line),
+    leadType: 'sawtooth', leadOct: -12,
     sections: [
-      { lead: false, arp: true, drums: 1 },
-      { lead: true, arp: false, drums: 2 },
-      { lead: true, arp: true, drums: 2 },
+      sec(0, true, 1),
+      sec(0, true, 2, { chops: true, build: true }),
+      sec(2, false, 2, { chops: true, pump: true }),
+      sec(2, true, 2, { chops: true, pump: true }),
+      sec(1, true, 1, { build: true }),
     ],
-    play(p, s, bar, sec, t) {
-      const b = bar % 8
-      const roots = ['A1', 'F1', 'C2', 'G1', 'A1', 'F1', 'G1', 'E1'].map(midiOf)
-      const root = roots[b]
-      if (s === 0 && b === 0) p.crash(t, 0.35)
-      if (sec.drums) {
-        if (s % 4 === 0 || (sec.drums === 2 && s === 7)) p.kick(t, 1)
-        if (s === 4 || s === 12) p.snare(t, 0.7)
-        if (sec.drums === 2 && b === 7 && s >= 12) p.snare(t, 0.35 + (s - 12) * 0.1)
-        p.hat(t, s % 2 === 0 ? 0.16 : 0.08, sec.drums === 2 && s % 4 === 2)
-      }
-      if (s % 2 === 0) p.bass(t, root + (s % 4 === 2 ? 12 : 0), 0.12, 0.55)
-      if ([0, 6, 10].includes(s)) p.pad(t, this.chords[b], p.step * 2.5, 0.08)
-      if (sec.arp && s % 2 === 1) p.pluck(t, this.chords[b][(s >> 1) % 3] + 12, 0.08, 0.08)
-      if (sec.lead) for (const n of this.melody[b]) if (n.s === s) p.lead(t, n.midi, n.len * p.step, 0.14, 'sawtooth')
-    },
   },
 
-  // Calm, warm workshop theme with jazzy 7th chords.
+  // Workshop: calm lo-fi with the motif on a soft bell.
   workshop: {
-    bpm: 88,
-    swing: 0.12,
+    title: '조용한 작업실', desc: '무기를 그릴 때 흐르는 잔잔한 곡', emoji: '🖌️',
+    bpm: 90, swing: 0.14, style: 'lofi',
     chords: ['F3 A3 C4 E4', 'E3 G3 B3 D4', 'D3 F3 A3 C4', 'C3 E3 G3 B3'].map(chord),
-    melody: [
-      'A5 - - - C6 - - - E6 - - - - - - -',
-      'D6 - - - B5 - - - G5 - - - - - . .',
-      'F5 - A5 - C6 - - - A5 - - - F5 - - -',
-      'E5 - - - G5 - - - - - - - . . . .',
+    roots: ['F2', 'E2', 'D2', 'C2'].map(midiOf),
+    hook: [
+      'A5 . . C6 . . A5 . E6 - - - . . . .',
+      'D6 . . B5 . . G5 . B5 - - - . . . .',
+      'C6 . . A5 . . F5 . A5 - - - C6 . . .',
+      'B5 - - - G5 - - - E5 - - - . . . .',
     ].map(line),
+    leadType: 'triangle', leadOct: -12,
     sections: [
-      { lead: false, arp: true, drums: 1 },
-      { lead: true, arp: true, drums: 1 },
-      { lead: true, arp: false, drums: 1 },
-      { lead: false, arp: true, drums: 0 },
+      sec(0, true, 1),
+      sec(1, false, 1),
+      sec(1, true, 1),
+      sec(0, true, 0),
     ],
-    play(p, s, bar, sec, t) {
-      const ch = this.chords[bar % 4]
-      if (sec.drums) {
-        if (s === 0 || s === 10) p.kick(t, 0.5)
-        if (s === 12) p.snare(t, 0.2)
-        if (s % 2 === 0) p.hat(t, 0.07, false)
-      }
-      if (s === 0 || s === 10) p.bass(t, ch[0] - 12, p.step * (s === 0 ? 8 : 5), 0.45, 'sine')
-      if (s === 0 || s === 7) p.keys(t, ch, p.step * 6, 0.1)
-      if (sec.arp && s % 3 === 0) p.keys(t, [ch[(s / 3) % ch.length] + 12], p.step * 2, 0.05)
-      if (sec.lead) for (const n of this.melody[bar % 4]) if (n.s === s) p.lead(t, n.midi - 12, n.len * p.step, 0.1, 'triangle')
-    },
   },
+}
+
+/** One step of a song: drums, bass, pad, arpeggio, vocal-like chops and the hook. */
+function playStep(song: Song, p: Player, s: number, bar: number, sc: Section, t: number) {
+  const bars = song.chords.length
+  const b = bar % bars
+  const ch = song.chords[b]
+  const root = song.roots[b]
+  const beat = p.step * 4
+  const lastBar = sc.build && b === bars - 1
+  const buildBars = sc.build && b >= bars - 2
+
+  // drums
+  if (song.style === 'lofi') {
+    if (sc.drums) {
+      if (s === 0 || s === 7 || s === 10) p.kick(t, s === 0 ? 0.55 : 0.4)
+      if (s === 4 || s === 12) p.snare(t, 0.22)
+      if (s % 2 === 0) p.hat(t, s % 4 === 0 ? 0.08 : 0.05, false)
+    }
+  } else {
+    if (s === 0 && b === 0 && sc.drums === 2) p.crash(t, 0.3)
+    if (sc.drums === 2) {
+      const dropKick = lastBar && s >= 8
+      if (s % 4 === 0 && !dropKick) p.kick(t, 1)
+      if (song.style === 'drive' && s === 14 && !dropKick) p.kick(t, 0.7)
+      if (s === 4 || s === 12) p.clap(t, 0.6)
+      if (s % 4 === 2) p.hat(t, 0.2, true)
+      else p.hat(t, s % 2 === 0 ? 0.1 : 0.06, false)
+    } else if (sc.drums === 1) {
+      if (s === 0 || s === 8 || (song.style === 'drive' && s === 10)) p.kick(t, 0.8)
+      if (s === 12) p.clap(t, 0.35)
+      if (s % 2 === 0) p.hat(t, s % 4 === 0 ? 0.12 : 0.08, false)
+    }
+    // build-up: a snare roll that speeds up and a rising whoosh into the next section
+    if (buildBars) {
+      if (b === bars - 2 && s === 0) p.riser(t, p.bar * 2, 0.16)
+      const every = b === bars - 2 ? 4 : s < 8 ? 2 : 1
+      if (s % every === 0) p.snare(t, 0.18 + ((b - (bars - 2)) * 16 + s) * 0.014)
+    }
+  }
+
+  // bass
+  if (song.style === 'lofi') {
+    if (s === 0 || s === 10) p.bass(t, root, p.step * (s === 0 ? 8 : 5), 0.45, 'sine')
+  } else if (!(lastBar && s >= 12)) {
+    const pop: Record<number, number> = { 0: 0, 3: 0, 6: 12, 8: 0, 10: 12, 12: 0, 14: 7 }
+    if (song.style === 'pop') {
+      if (sc.drums && s in pop) p.bass(t, root + pop[s], p.step * 1.6, 0.5)
+      else if (!sc.drums && s === 0) p.bass(t, root, p.bar * 0.9, 0.35, 'triangle')
+    } else if (s % 4 !== 1) {
+      p.bass(t, root + (s % 8 === 6 ? 12 : 0), p.step * 0.9, 0.5)
+    }
+  }
+
+  // pad (breathes with the kick in the chorus)
+  if (s === 0) p.pad(t, ch, p.bar * 0.98, song.style === 'lofi' ? 0.07 : 0.09, sc.pump && sc.drums === 2, beat)
+  if (song.style === 'lofi' && (s === 0 || s === 7)) p.keys(t, ch, p.step * 6, 0.08)
+
+  // arpeggio
+  if (sc.arp) {
+    if (song.style === 'lofi') {
+      if (s % 3 === 0) p.keys(t, [ch[(s / 3) % ch.length] + 12], p.step * 2, 0.045)
+    } else {
+      const notes = [...ch, ch[0] + 12]
+      const order = [0, 1, 2, 3, 2, 1, 2, 3]
+      if (song.style === 'pop') p.pluck(t, notes[order[s % 8]] + 12, 0.1, s % 4 === 0 ? 0.11 : 0.07)
+      else if (s % 2 === 1) p.pluck(t, notes[order[(s >> 1) % 8]] + 12, 0.08, 0.08)
+    }
+  }
+
+  // vocal-like chops answering the hook
+  if (sc.chops && (s === 3 || s === 6 || s === 10)) p.chop(t, s === 10 ? ch[0] + 24 : s === 6 ? ch[1] + 12 : ch[2] + 12, 0.12)
+
+  // the hook
+  if (sc.hook) {
+    for (const n of song.hook[b]) {
+      if (n.s !== s) continue
+      if (sc.hook === 2) p.lead(t, n.midi + song.leadOct, n.len * p.step, song.style === 'drive' ? 0.12 : 0.14, song.leadType, true)
+      else p.bell(t, n.midi, n.len * p.step, song.style === 'lofi' ? 0.09 : 0.11)
+    }
+  }
 }
 
 // ───────────────────────── synth ─────────────────────────
@@ -248,17 +333,77 @@ class Player {
     f.connect(this.env(t, v * 0.5, 0.006, dur + 0.06))
     this.osc(type, hz(midi), t, t + dur + 0.12, f)
   }
-  pad(t: number, notes: number[], dur: number, v: number) {
+  pad(t: number, notes: number[], dur: number, v: number, pump = false, beat = 0.5) {
     const f = this.ctx.createBiquadFilter()
     f.type = 'lowpass'
     f.frequency.value = 1500
     const g = this.ctx.createGain()
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(v / notes.length, t + Math.min(0.25, dur * 0.3))
-    g.gain.setValueAtTime(v / notes.length, t + dur * 0.8)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    const top = v / notes.length
+    if (pump) {
+      // sidechain-style "breathing": ducks on every beat and swells back
+      for (let k = 0; k * beat < dur - 0.06; k++) {
+        const tt = t + k * beat
+        g.gain.setValueAtTime(top * 0.12, tt)
+        g.gain.linearRampToValueAtTime(top * 1.25, tt + beat * 0.6)
+      }
+      g.gain.setValueAtTime(top, t + dur - 0.05)
+      g.gain.linearRampToValueAtTime(0.0001, t + dur)
+    } else {
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(top, t + Math.min(0.25, dur * 0.3))
+      g.gain.setValueAtTime(top, t + dur * 0.8)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    }
     f.connect(g).connect(this.out)
     for (const n of notes) for (const det of [-7, 7]) this.osc('sawtooth', hz(n), t, t + dur + 0.05, f, det)
+  }
+  clap(t: number, v: number) {
+    for (let i = 0; i < 3; i++) this.noiseHit(t + i * 0.011, i === 2 ? 0.14 : 0.02, 'bandpass', 1300, v * 0.55)
+  }
+  riser(t: number, dur: number, v: number) {
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    const f = this.ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 2
+    f.frequency.setValueAtTime(300, t)
+    f.frequency.exponentialRampToValueAtTime(7000, t + dur)
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(v, t + dur)
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05)
+    src.connect(f).connect(g).connect(this.out)
+    src.start(t)
+    src.stop(t + dur + 0.1)
+  }
+  chop(t: number, midi: number, v: number) {
+    const f = this.ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 1.4
+    f.frequency.value = Math.min(4000, hz(midi) * 2.2)
+    const g = this.env(t, v, 0.004, 0.12)
+    g.connect(this.echo)
+    f.connect(g)
+    for (const [type, det] of [['square', 0], ['sawtooth', 9]] as const) {
+      const o = this.osc(type, hz(midi + 1), t, t + 0.18, f, det)
+      o.frequency.exponentialRampToValueAtTime(hz(midi), t + 0.035)
+    }
+  }
+  bell(t: number, midi: number, dur: number, v: number) {
+    const len = Math.max(0.6, dur + 0.45)
+    const g = this.env(t, v, 0.003, len)
+    g.connect(this.echo)
+    const carrier = this.osc('sine', hz(midi), t, t + len + 0.05, g)
+    const mod = this.ctx.createOscillator()
+    const depth = this.ctx.createGain()
+    mod.frequency.value = hz(midi) * 3
+    depth.gain.setValueAtTime(hz(midi) * 1.6, t)
+    depth.gain.exponentialRampToValueAtTime(hz(midi) * 0.05, t + 0.5)
+    mod.connect(depth).connect(carrier.frequency)
+    mod.start(t)
+    mod.stop(t + len + 0.05)
+    this.osc('sine', hz(midi) * 2, t, t + 0.4, this.env(t, v * 0.25, 0.002, 0.35))
   }
   pluck(t: number, midi: number, dur: number, v: number) {
     const g = this.env(t, v, 0.003, dur + 0.12)
@@ -273,20 +418,22 @@ class Player {
       this.osc('sine', hz(n) * 2, t, t + 0.3, this.env(t, (v * 0.35) / notes.length, 0.002, 0.25))
     }
   }
-  lead(t: number, midi: number, dur: number, v: number, type: OscillatorType) {
+  lead(t: number, midi: number, dur: number, v: number, type: OscillatorType, wide = false) {
     const f = this.ctx.createBiquadFilter()
     f.type = 'lowpass'
     f.frequency.value = type === 'sawtooth' ? 3200 : 2400
     const g = this.ctx.createGain()
     const hold = Math.max(0.06, dur - 0.04)
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(v, t + 0.015)
-    g.gain.setValueAtTime(v * 0.8, t + hold)
+    const peak = wide ? v * 0.6 : v
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.015)
+    g.gain.setValueAtTime(peak * 0.8, t + hold)
     g.gain.exponentialRampToValueAtTime(0.0001, t + hold + 0.12)
     f.connect(g)
     g.connect(this.out)
     g.connect(this.echo)
     const o = this.osc(type, hz(midi), t, t + hold + 0.15, f)
+    if (wide) for (const det of [-11, 11]) this.osc(type, hz(midi), t, t + hold + 0.15, f, det)
     if (dur > 0.25) {
       // gentle vibrato on held notes
       const lfo = this.ctx.createOscillator()
@@ -345,7 +492,7 @@ function tick() {
     const sec = song.sections[Math.floor(barNo / barsPerSection) % song.sections.length]
     const t = nextTime + (s % 2 === 1 ? song.swing * step : 0)
     try {
-      song.play.call(song, player, s, barNo, sec, t)
+      playStep(song, player, s, barNo, sec, t)
     } catch { /* never let a bad note stop the music */ }
     nextTime += step
     stepNo++
@@ -409,7 +556,14 @@ export async function renderSong(name: TrackName, seconds: number, sampleRate = 
   for (let n = 0; n * step < seconds - 0.5; n++) {
     const bar = Math.floor(n / 16)
     const sec = song.sections[Math.floor(bar / song.chords.length) % song.sections.length]
-    song.play.call(song, p, n % 16, bar, sec, n * step + (n % 2 ? song.swing * step : 0) + 0.01)
+    playStep(song, p, n % 16, bar, sec, n * step + (n % 2 ? song.swing * step : 0) + 0.01)
   }
   return ctx.startRendering()
 }
+
+/** The OST track list for the music room: title, description and full loop length. */
+export const OST: { id: TrackName; title: string; desc: string; emoji: string; seconds: number }[] = (Object.keys(SONGS) as TrackName[]).map((id) => {
+  const song = SONGS[id]
+  const bars = song.chords.length * song.sections.length
+  return { id, title: song.title, desc: song.desc, emoji: song.emoji, seconds: Math.round((bars * 16 * 60) / song.bpm / 4) }
+})

@@ -412,7 +412,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items: [string, string, string][] = [
     ['🏠', '로비', '/'], ['🎒', '무기 보관함', '/inventory'], ['🖌️', '무기 제작소', '/workshop'], ['🗺️', '맵 제작소', '/maps'], ['📦', '3D 무기 뷰어', '/viewer'], ['⚔️', '플레이', '/play'],
     ['👥', '친구', '/friends'], ['🛡️', '길드', '/guild'], ['🎯', '미션', '/missions'], ['📅', '출석 체크', '/attendance'], ['🏆', '랭킹', '/ranking'],
-    ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'],
+    ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
     ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
   ]
   if (!open) return null

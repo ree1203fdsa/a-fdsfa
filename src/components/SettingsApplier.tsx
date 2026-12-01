@@ -5,7 +5,8 @@ import type { TrackName } from '@/lib/music'
 import { startBgm, stopBgm } from '@/lib/sound'
 import { useAuth } from '@/stores/auth'
 
-function trackFor(path: string): TrackName {
+function trackFor(path: string, loggedIn: boolean): TrackName {
+  if (!loggedIn) return 'theme'
   if (path.startsWith('/battle')) return 'battle'
   if (path.startsWith('/workshop')) return 'workshop'
   return 'lobby'
@@ -29,7 +30,7 @@ export function SettingsApplier() {
   const loggedIn = useAuth((s) => Boolean(s.user))
   const guestSound = useGuestSound()
   const { pathname } = useLocation()
-  const track = trackFor(pathname)
+  const track = trackFor(pathname, loggedIn)
   const unlocked = useRef(false)
 
   useEffect(() => {
@@ -37,6 +38,11 @@ export function SettingsApplier() {
   }, [brightness])
 
   useEffect(() => {
+    // the OST music room plays its own songs
+    if (pathname.startsWith('/ost')) {
+      unlocked.current = true
+      return
+    }
     const off = pathname.startsWith('/admin') || (loggedIn ? bgm <= 0 : !guestSound)
     if (off) {
       stopBgm()
