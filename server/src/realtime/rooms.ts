@@ -9,7 +9,7 @@ import { filterChat } from '../../../shared/text.ts'
 import { prisma, parseJson } from '../db.ts'
 import { notify } from '../services/economy.ts'
 import { customMapFor } from '../routes/maps.ts'
-import { botAvatar, botWeapon, inBattle, launchBattle, playerAvatar, playerLook, playerWeapon } from '../game/matches.ts'
+import { bossInfo, botAvatar, botWeapon, inBattle, launchBattle, playerAvatar, playerLook, playerWeapon } from '../game/matches.ts'
 import { areFriends, isBlockedEitherWay } from '../routes/friends.ts'
 import { setStatus } from './presence.ts'
 import { adminPlay } from '../auth.ts'
@@ -27,7 +27,7 @@ export interface Room {
   /** 파티: every member on RED together, AI players on BLUE. */
   party: boolean
   /** 'paint' = 색칠 땅따먹기 */
-  rule?: 'team' | 'paint'
+  rule?: 'team' | 'paint' | 'raid'
   aiLevel: AiDifficulty
   status: 'WAITING' | 'PLAYING'
   members: Member[]
@@ -209,9 +209,9 @@ export function setupRooms(io: Server, socket: Socket) {
     const r = myRoom()
     if (!r || r.hostId !== userId || r.status !== 'WAITING') return
     const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string; rule?: string }
-    if (o.rule === 'paint' || o.rule === 'team') {
+    if (o.rule === 'paint' || o.rule === 'team' || o.rule === 'raid') {
       r.rule = o.rule
-      system(r, o.rule === 'paint' ? '🖌️ 색칠 땅따먹기: 바닥을 더 넓게 칠한 팀이 이겨요!' : '⚔️ 팀 대전: 상대 팀을 모두 쓰러뜨리면 이겨요!')
+      system(r, o.rule === 'paint' ? '🖌️ 색칠 땅따먹기: 바닥을 더 넓게 칠한 팀이 이겨요!' : o.rule === 'raid' ? '👹 보스 레이드: 모두 힘을 합쳐 물감 괴물을 쓰러뜨려요!' : '⚔️ 팀 대전: 상대 팀을 모두 쓰러뜨리면 이겨요!')
     }
     if (typeof o.party === 'boolean' && o.party !== r.party) {
       if (o.party && r.members.length > 2) return
@@ -291,13 +291,16 @@ export function setupRooms(io: Server, socket: Socket) {
     const others = r.members.filter((m) => m.userId !== userId)
     if (others.some((m) => !m.ready)) return reply({ ok: false, error: '모든 참가자가 준비해야 시작할 수 있어요.' })
     const red = teamCount(r, 'RED'), blue = teamCount(r, 'BLUE')
-    if (!r.party && !r.fillBots && (red === 0 || blue === 0)) return reply({ ok: false, error: '인원이 부족해요. 양 팀에 1명 이상 있어야 해요. (또는 "빈 자리 AI로 채우기"를 켜 주세요)' })
-    if (!r.party && r.members.length < 2 && !r.fillBots) return reply({ ok: false, error: '인원이 부족해요. 친구를 기다려 주세요.' })
+    if (r.rule !== 'raid' && !r.party && !r.fillBots && (red === 0 || blue === 0)) return reply({ ok: false, error: '인원이 부족해요. 양 팀에 1명 이상 있어야 해요. (또는 "빈 자리 AI로 채우기"를 켜 주세요)' })
+    if (r.rule !== 'raid' && !r.party && r.members.length < 2 && !r.fillBots) return reply({ ok: false, error: '인원이 부족해요. 친구를 기다려 주세요.' })
     const players: BattlePlayerInfo[] = []
     for (const m of r.members) {
       players.push({ id: 'p' + m.userId, userId: m.userId, name: m.nickname, level: m.level, team: m.team, bot: false, staff: m.staff, look: await playerLook(m.userId), avatar: await playerAvatar(m.userId), weapon: await playerWeapon(m.userId) })
     }
-    if (r.party) {
+    if (r.rule === 'raid') {
+      for (const p of players) p.team = 'RED'
+      players.push(bossInfo(r.party ? r.aiLevel : 'normal'))
+    } else if (r.party) {
       // as many AI opponents as party members, at the chosen difficulty
       r.members.forEach((_, i) => {
         const seed = crypto.randomInt(1000)
@@ -321,7 +324,7 @@ export function setupRooms(io: Server, socket: Socket) {
     const custom = r.mapId.startsWith('custom:') ? await customMapFor(r.mapId, r.hostId) : null
     const mapId = custom ? custom.id : r.mapId === 'random' || !MAPS[r.mapId] ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
     await launchBattle(io, {
-      mode: 'FRIEND', mapId, rule: r.rule ?? 'team', ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
+      mode: 'FRIEND', mapId, rule: r.rule ?? 'team', ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots || r.rule === 'raid' ? 'normal' : null, roomId: r.dbId, players,
       onDone: () => {
         // Back to the waiting room after the match.
         if (!rooms.has(r.code)) return

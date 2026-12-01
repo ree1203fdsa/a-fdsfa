@@ -60,6 +60,8 @@ export interface BattlePlayerInfo {
   weapon: BattleWeaponInfo
   /** 연습장 target dummy: never moves, attacks or falls */
   dummy?: boolean
+  /** 보스 레이드: the giant paint monster */
+  boss?: boolean
 }
 
 export interface BattleInit {
@@ -111,7 +113,7 @@ export interface ProjectileSnap {
 
 /** 색칠 땅따먹기: the floor is a PAINT_GRID×PAINT_GRID board; a snapshot carries it as '0'/'1'(RED)/'2'(BLUE) chars. */
 export const PAINT_GRID = 24
-export type BattleRule = 'team' | 'paint'
+export type BattleRule = 'team' | 'paint' | 'raid'
 
 export interface BattleSnapshot {
   t: number

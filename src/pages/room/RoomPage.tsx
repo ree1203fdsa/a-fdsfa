@@ -117,7 +117,7 @@ export default function RoomPage() {
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2 text-sm">
-                <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.rule === 'paint' ? 'border-[#ffd23f] bg-[#ffd23f]/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { rule: room.rule === 'paint' ? 'team' : 'paint' })}>{room.rule === 'paint' ? '🖌️ 색칠 땅따먹기' : '⚔️ 팀 대전'}</button>
+                <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.rule === 'paint' ? 'border-[#ffd23f] bg-[#ffd23f]/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { rule: room.rule === 'paint' ? 'raid' : room.rule === 'raid' ? 'team' : 'paint' })}>{room.rule === 'paint' ? '🖌️ 색칠 땅따먹기' : room.rule === 'raid' ? '👹 보스 레이드' : '⚔️ 팀 대전'}</button>
                 <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.party ? 'border-[#c9a6ff] bg-[#7b5cff]/30' : 'border-white/10')} onClick={() => s.emit('room:settings', { party: !room.party })}>🤝 파티 모드 {room.party ? 'ON' : 'OFF'}</button>
                 {room.party && AI_DIFFICULTIES.map((d) => (
                   <button key={d} className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.aiLevel === d ? 'border-accent bg-accent/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { aiLevel: d })}>AI {AI_DIFFICULTY_NAMES[d]}</button>
@@ -129,7 +129,7 @@ export default function RoomPage() {
               </div>
             </section>
           )}
-          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : room.mapId.startsWith('custom:') ? `🎨 ${room.mapName ?? '직접 그린 맵'}` : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.rule === 'paint' ? '🖌️ 색칠 땅따먹기 · ' : ''}{room.party ? `🤝 파티: 우리 팀 vs AI ${AI_DIFFICULTY_NAMES[(room.aiLevel ?? 'normal') as AiDifficulty]}` : room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
+          {!host && <p className="text-center text-sm text-dim">맵: {room.mapId === 'random' ? '🎲 무작위' : room.mapId.startsWith('custom:') ? `🎨 ${room.mapName ?? '직접 그린 맵'}` : `${MAPS[room.mapId]?.emoji} ${MAPS[room.mapId]?.name}`} · {room.rule === 'paint' ? '🖌️ 색칠 땅따먹기 · ' : room.rule === 'raid' ? '👹 보스 레이드 · ' : ''}{room.party ? `🤝 파티: 우리 팀 vs AI ${AI_DIFFICULTY_NAMES[(room.aiLevel ?? 'normal') as AiDifficulty]}` : room.fillBots ? '빈 자리는 AI가 채워요' : 'AI 없이 사람끼리'}</p>}
         </div>
 
         <RoomChat />

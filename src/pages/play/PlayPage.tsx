@@ -21,7 +21,7 @@ export default function PlayPage() {
   const [mapId, setMapId] = useState('random')
   const myMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string; owner?: string }[]; public: { id: number; name: string; owner?: string }[] }>('/maps') })
   const [teamSize, setTeamSize] = useState<1 | 2>(2)
-  const [rule, setRule] = useState<'team' | 'paint'>('team')
+  const [rule, setRule] = useState<'team' | 'paint' | 'raid'>('team')
   const [starting, setStarting] = useState(false)
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
   const equipped = weapons.data?.weapons.find((w) => w.id === weapons.data?.equippedWeaponId)
@@ -133,8 +133,8 @@ export default function PlayPage() {
             </section>
             <section className="panel cut-lg space-y-2 p-4">
               <h3 className="font-display text-lg">🎮 게임 방식</h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                {([['team', '⚔️ 팀 대전', '상대 팀을 모두 쓰러뜨리면 승리'], ['paint', '🖌️ 색칠 땅따먹기', '바닥을 더 넓게 칠한 팀이 승리']] as const).map(([v, l, d]) => (
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                {([['team', '⚔️ 팀 대전', '상대 팀을 모두 쓰러뜨리면 승리'], ['paint', '🖌️ 색칠 땅따먹기', '바닥을 더 넓게 칠한 팀이 승리'], ['raid', '👹 보스 레이드', '거대한 물감 괴물을 쓰러뜨리면 승리 (보상 많음)']] as const).map(([v, l, d]) => (
                   <button key={v} onClick={() => setRule(v)} className={cx('rounded-xl border-2 px-2 py-2 text-left', rule === v ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/5')}>
                     <span className="block text-sm font-bold">{l}</span>
                     <span className="block text-xs text-dim">{d}</span>

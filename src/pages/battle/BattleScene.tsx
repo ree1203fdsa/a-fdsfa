@@ -64,7 +64,9 @@ function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
   const ranged = pose.current.ranged
   return (
     <group ref={group}>
+      <group scale={info.boss ? 2.3 : 1}>
       <Character look={look} poseRef={pose} rightHand={weapon && <primitive object={weapon.group} rotation={ranged ? [Math.PI, 0, 0] : [Math.PI / 2 + 0.55, 0, -0.5]} />} />
+      </group>
       {(info.weapon.level ?? 1) >= 3 && (
         <Sparkles count={8 + (info.weapon.level ?? 1) * 4} scale={[1.2, 1.4, 1.2]} position={[0.45, 1.2, 0.3]} size={(info.weapon.level ?? 1) * 1.5} speed={0.6} color={(info.weapon.level ?? 1) >= 5 ? '#ffd23f' : '#9fe0ff'} />
       )}
@@ -72,7 +74,7 @@ function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
         <ringGeometry args={[0.5, 0.62, 24]} />
         <meshBasicMaterial color={TEAM_COLOR[info.team]} transparent opacity={isMe ? 1 : 0.7} />
       </mesh>
-      <Html position={[0, 2.75, 0]} center distanceFactor={9} zIndexRange={[10, 0]}>
+      <Html position={[0, info.boss ? 5.6 : 2.75, 0]} center distanceFactor={info.boss ? 6 : 9} zIndexRange={[10, 0]}>
         <div className="pointer-events-none w-24 select-none text-center">
           <div
             ref={bubble}

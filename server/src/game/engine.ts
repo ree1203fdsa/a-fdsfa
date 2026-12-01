@@ -43,6 +43,7 @@ export interface Fighter {
   inputWindow: { start: number; count: number }
   lastActiveAt: number
   respawnAt: number
+  maxHp: number
 }
 
 interface Projectile {
@@ -77,6 +78,7 @@ export class Battle {
   ended = false
   rule: BattleRule = 'team'
   practice = false
+  private bossSlamAt = 6
   /** 색칠 땅따먹기 board: 0 empty, 1 RED, 2 BLUE */
   paint: Uint8Array
   private paintCount = { RED: 0, BLUE: 0 }
@@ -97,6 +99,9 @@ export class Battle {
     this.rule = opts.rule ?? 'team'
     this.paint = new Uint8Array(PAINT_GRID * PAINT_GRID)
     const spawnIdx = { RED: 0, BLUE: 0 }
+    // 보스 레이드: the boss gets more health for every player it faces
+    const heroes = opts.players.filter((p) => !p.boss && p.team === 'RED').length
+    const maxHpFor = (p: BattlePlayerInfo) => (p.boss ? MAX_HP * (4 + heroes * 3) : MAX_HP)
     this.fighters = opts.players.map((p) => {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
       const prof = combatProfile(p.weapon.type, p.weapon.stats, specialBonus(toolsUsed(p.weapon.strokes)))
@@ -104,7 +109,7 @@ export class Battle {
         info: p, id: p.id, team: p.team, type: p.weapon.type, prof, special: specialOf(p.weapon.type),
         // yaw 0 faces -Z: RED starts at +Z looking toward BLUE, and vice versa.
         x: sx, y: 0, z: sz, vx: 0, vy: 0, vz: 0, yaw: p.team === 'RED' ? 0 : Math.PI,
-        hp: MAX_HP, sp: 0, alive: true,
+        hp: maxHpFor(p), sp: 0, alive: true, maxHp: maxHpFor(p),
         input: { ...EMPTY_INPUT, yaw: p.team === 'RED' ? 0 : Math.PI }, prev: { ...EMPTY_INPUT, yaw: p.team === 'RED' ? 0 : Math.PI },
         attackHeldSince: null, cooldownUntil: 0, combo: 0, lastAttackAt: -9, act: 'idle', actAt: 0, stunUntil: 0,
         dodgeUntil: 0, dodgeReadyAt: 0, dodgeDir: [0, 0], dashUntil: 0, dashHit: new Set(), buffUntil: 0, shieldUntil: 0,
@@ -213,6 +218,15 @@ export class Battle {
     this.ticks++
     for (const f of this.fighters) if (f.info.bot && f.alive) this.hooks.think?.(this, f)
     for (const f of this.fighters) this.updateFighter(f)
+    // 보스 레이드: the boss slams the ground every few seconds
+    if (this.rule === 'raid') {
+      for (const b of this.fighters) {
+        if (!b.info.boss || !b.alive || this.time < this.bossSlamAt) continue
+        this.bossSlamAt = this.time + 7
+        this.setAct(b, 'special')
+        this.explode(b, b.x, b.z, 5, 24, 'ground_slam')
+      }
+    }
     if (this.rule === 'paint') {
       for (const f of this.fighters) {
         // walking paints the floor; knocked-out players come back after 3 seconds
@@ -480,7 +494,7 @@ export class Battle {
         evt(6)
         for (const a of this.alliesOf(f)) {
           if (Math.hypot(a.x - f.x, a.z - f.z) < 6) {
-            const amount = Math.min(MAX_HP - a.hp, 35)
+            const amount = Math.min(a.maxHp - a.hp, 35)
             a.hp += amount
             if (amount > 0) this.events.push({ e: 'heal', who: f.id, to: a.id, amount: Math.round(amount) })
           }
@@ -490,7 +504,7 @@ export class Battle {
         evt(f.prof.reach * 1.2)
         const before = f.damage
         this.meleeArc(f, f.prof.reach * 1.2, (220 * Math.PI) / 180, d * 1.6, true)
-        const heal = Math.min(MAX_HP - f.hp, (f.damage - before) * 0.5)
+        const heal = Math.min(f.maxHp - f.hp, (f.damage - before) * 0.5)
         if (heal > 0) {
           f.hp += heal
           this.events.push({ e: 'heal', who: f.id, to: f.id, amount: Math.round(heal) })
@@ -515,7 +529,7 @@ export class Battle {
   private respawn(f: Fighter) {
     const list = this.map.spawns[f.team]
     const [sx, sz] = list[Math.floor(Math.random() * list.length)]
-    Object.assign(f, { x: sx, y: 0, z: sz, vx: 0, vy: 0, vz: 0, hp: MAX_HP, alive: true, act: 'idle', actAt: this.time, respawnAt: 0, stunUntil: 0, shieldUntil: this.time + 1.5 })
+    Object.assign(f, { x: sx, y: 0, z: sz, vx: 0, vy: 0, vz: 0, hp: f.maxHp, alive: true, act: 'idle', actAt: this.time, respawnAt: 0, stunUntil: 0, shieldUntil: this.time + 1.5 })
     this.events.push({ e: 'reconnect', who: f.id })
   }
 
@@ -531,6 +545,7 @@ export class Battle {
       return
     }
     let dmg = (raw * this.damageScale) / this.hpScale
+    if (from.info.boss) dmg *= 1.6
     let blocked = false
     if (this.time < to.shieldUntil) dmg *= 0.3
     if (to.input.block && to.prof.style === 'melee' && this.time >= to.stunUntil) {
@@ -544,7 +559,7 @@ export class Battle {
     dmg = Math.max(1, Math.round(dmg))
     to.hp -= dmg
     // practice dummies refill instead of falling
-    if (to.info.dummy && to.hp <= 0) to.hp = MAX_HP
+    if (to.info.dummy && to.hp <= 0) to.hp = to.maxHp
     from.damage += dmg
     from.sp = Math.min(100, from.sp + dmg * 0.8 * from.prof.specialRate)
     to.sp = Math.min(100, to.sp + dmg * 0.4)
@@ -594,7 +609,7 @@ export class Battle {
       remaining: Math.max(0, Math.ceil(this.durationSec - this.time)),
       score: this.score(),
       players: this.fighters.map((f) => ({
-        id: f.id, x: r2(f.x), y: r2(f.y), z: r2(f.z), yaw: r2(f.yaw), hp: Math.round(f.hp), sp: Math.floor(f.sp), alive: f.alive,
+        id: f.id, x: r2(f.x), y: r2(f.y), z: r2(f.z), yaw: r2(f.yaw), hp: Math.round((f.hp / f.maxHp) * 100), sp: Math.floor(f.sp), alive: f.alive,
         act: f.act, at: r2(this.time - f.actAt), ammo: f.ammo, mag: f.prof.magazine,
         reload: f.reloadUntil ? r2(Math.max(0, f.reloadUntil - this.time)) : 0, shield: this.time < f.shieldUntil ? 1 : 0,
       })),
@@ -615,6 +630,8 @@ export class Battle {
     const blueAlive = this.fighters.some((f) => f.team === 'BLUE' && f.alive)
     if (!redAlive || !blueAlive) return this.finish(!redAlive && !blueAlive ? 'DRAW' : redAlive ? 'RED' : 'BLUE', 'elimination')
     if (this.time >= this.durationSec) {
+      // 보스 레이드: if the boss is still standing when time runs out, the players lose
+      if (this.rule === 'raid') return this.finish(this.fighters.some((f) => f.info.boss && f.alive) ? 'BLUE' : 'RED', 'time')
       const s = this.score()
       this.finish(s.RED === s.BLUE ? 'DRAW' : s.RED > s.BLUE ? 'RED' : 'BLUE', 'time')
     }
