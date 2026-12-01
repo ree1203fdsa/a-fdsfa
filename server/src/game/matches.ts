@@ -5,6 +5,7 @@ import { AI_DIFFICULTIES, PALETTE, WEAPON_INFO, WEAPON_TYPES, type AiDifficulty,
 import { MAPS, type MapDef } from '../../../shared/maps.ts'
 import { customMapFor } from '../routes/maps.ts'
 import { addStars } from '../routes/season.ts'
+import { recordEmit, saveReplay, startRecording } from './replay.ts'
 import { SEASON_STARS } from '../../../shared/season.ts'
 import { THEME_REWARD } from '../../../shared/dailyTheme.ts'
 import { weaponLevel, weaponLevelBonus, weaponXpFor } from '../../../shared/progression.ts'
@@ -84,14 +85,18 @@ export async function launchBattle(io: Server, opts: {
     matchId: match.id, mode: opts.mode, mapId: opts.mapId, durationSec: opts.durationSec ?? cfg.durationSec, difficulty: opts.difficulty, players: opts.players, map: opts.map, rule: opts.rule,
     hooks: {
       think,
-      emit: (event, data) => io.to(room).emit(event, data),
-      onEnd: (result) => void finishMatch(io, battle, result).catch((e) => console.error('[finishMatch]', e)).finally(() => opts.onDone?.()),
+      emit: (event, data) => {
+        recordEmit(match.id, event, data)
+        io.to(room).emit(event, data)
+      },
+      onEnd: (result) => void saveReplay(match.id, result, !battle.practice && opts.players.some((p) => p.userId)).then(() => finishMatch(io, battle, result).catch((e) => console.error('[finishMatch]', e)).finally(() => opts.onDone?.())),
     },
   })
   battle.damageScale = cfg.damageScale ?? 1
   battle.practice = Boolean(opts.practice)
   battle.hpScale = cfg.hpScale ?? 1
   battles.set(match.id, battle)
+  startRecording(match.id, { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: opts.durationSec ?? cfg.durationSec, difficulty: opts.difficulty, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}), ...(opts.rule === 'paint' ? { rule: 'paint' as const } : {}) })
   for (const p of opts.players) {
     if (!p.userId) continue
     userBattle.set(p.userId, { matchId: match.id, fighterId: p.id })

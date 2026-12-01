@@ -104,6 +104,7 @@ export default function ResultPage() {
 
       <div className="flex w-full max-w-md gap-2">
         <Button variant="secondary" className="flex-1" onClick={() => { useBattle.getState().reset(); nav('/') }}>로비로</Button>
+        {!watched && <Button variant="secondary" className="flex-1" onClick={() => { const id = result.matchId; useBattle.getState().reset(); nav(`/replay/${id}`) }}>📺 리플레이</Button>}
         <Button className="flex-1" onClick={() => { useBattle.getState().reset(); nav(init.mode === 'AI' ? '/play' : '/play/friends') }}>다시 하기</Button>
       </div>
     </div>
