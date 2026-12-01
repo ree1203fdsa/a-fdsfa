@@ -37,7 +37,7 @@ export function Tip({ className = '' }: { className?: string }) {
 
 const SPLAT_COLORS = ['#ff4d6d', '#ffd23f', '#3ddc84', '#4da3ff', '#b36bff', '#ff8a3d']
 // screens where taps are drawing or steering, so no splats there
-const NO_SPLAT = ['/battle', '/workshop', '/maps', '/character', '/viewer', '/admin']
+const NO_SPLAT = ['/battle', '/workshop', '/maps', '/character', '/viewer', '/admin', '/minigames', '/replay']
 
 /** A little paint splat wherever you tap (skipped on drawing and battle screens). */
 export function PaintTaps() {

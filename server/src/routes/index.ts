@@ -3,6 +3,7 @@ import { emailMeRouter } from './email.ts'
 import { guildsRouter } from './guilds.ts'
 import { seasonRouter } from './season.ts'
 import { replaysRouter } from './replays.ts'
+import { minigamesRouter } from './minigames.ts'
 import { Router } from 'express'
 import { startOfKstMonth, nextKstMidnight } from '../../../shared/progression.ts'
 import { requireUser } from '../auth.ts'
@@ -35,6 +36,7 @@ apiRouter.use('/guilds', guildsRouter)
 apiRouter.use('/maps', mapsRouter)
 apiRouter.use('/season', seasonRouter)
 apiRouter.use('/replays', replaysRouter)
+apiRouter.use('/minigames', minigamesRouter)
 apiRouter.use('/blocks', blocksRouter)
 apiRouter.use('/ranking', rankingRouter)
 apiRouter.use('/codex', codexRouter)

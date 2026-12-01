@@ -83,6 +83,7 @@ const OstPage = lazy(() => import('@/pages/content/OstPage'))
 const SeasonPage = lazy(() => import('@/pages/progress/SeasonPage'))
 const ReplayPage = lazy(() => import('@/pages/battle/ReplayPage'))
 const ReplaysPage = lazy(() => import('@/pages/battle/ReplaysPage'))
+const MinigamesPage = lazy(() => import('@/pages/content/MinigamesPage'))
 const EmailLinkPage = lazy(() => import('@/pages/auth/EmailLinkPage'))
 const SupportPage = lazy(() => import('@/pages/content/SupportPage'))
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
@@ -148,6 +149,7 @@ export default function App() {
         <Route path="/ost" element={<RequireAuth><OstPage /></RequireAuth>} />
         <Route path="/season" element={<RequireAuth><SeasonPage /></RequireAuth>} />
         <Route path="/replays" element={<RequireAuth><ReplaysPage /></RequireAuth>} />
+        <Route path="/minigames" element={<RequireAuth><MinigamesPage /></RequireAuth>} />
         <Route path="/replay/:id" element={<RequireAuth><ReplayPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
