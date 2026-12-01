@@ -75,6 +75,7 @@ model User {
   contestEntries    ContestEntry[]
   contestVotes      ContestVote[]
   tickets           SupportTicket[]
+  seasonPasses      SeasonPass[]
 
   @@index([level, xp])
   @@index([wins])
@@ -661,4 +662,17 @@ model CustomMap {
 
   @@index([userId])
   @@index([isPublic, plays])
+}
+
+/// 시즌 패스: stars collected this season and which tiers were claimed (JSON array of tier numbers).
+model SeasonPass {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  seasonKey String
+  stars     Int      @default(0)
+  claimed   String   @default("[]")
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seasonKey])
 }

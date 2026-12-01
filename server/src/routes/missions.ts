@@ -1,3 +1,5 @@
+import { addStars } from './season.ts'
+import { SEASON_STARS } from '../../../shared/season.ts'
 import { Router } from 'express'
 import { nextKstMidnight, nextKstMonday } from '../../../shared/progression.ts'
 import { prisma } from '../db.ts'
@@ -40,7 +42,9 @@ missionsRouter.post('/:id/claim', async (req, res) => {
     if (!um?.completedAt) throw bad('아직 완료하지 않은 미션이에요.')
     const claimed = await tx.userMission.updateMany({ where: { id: um.id, claimedAt: null }, data: { claimedAt: new Date() } })
     if (claimed.count === 0) throw bad('이미 보상을 받았어요.', 'ALREADY_CLAIMED')
-    return grant(tx, userId, `mission:${id}:${periodKey}`, m.rewardCoins, m.rewardXp, `미션 보상: ${m.title}`)
+    const g = await grant(tx, userId, `mission:${id}:${periodKey}`, m.rewardCoins, m.rewardXp, `미션 보상: ${m.title}`)
+    if (g.granted) await addStars(tx, userId, SEASON_STARS.MISSION)
+    return g
   })
   if (!result.granted) throw bad('이미 보상을 받았어요.', 'ALREADY_CLAIMED')
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { coins: true, xp: true, level: true } })

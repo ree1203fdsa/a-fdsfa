@@ -3,6 +3,8 @@ import { sanitizeInput, type BattleInit, type BattlePlayerInfo, type BattleResul
 import { AI_DIFFICULTIES, PALETTE, WEAPON_INFO, WEAPON_TYPES, type AiDifficulty, type Team, type WeaponType } from '../../../shared/constants.ts'
 import { MAPS, type MapDef } from '../../../shared/maps.ts'
 import { customMapFor } from '../routes/maps.ts'
+import { addStars } from '../routes/season.ts'
+import { SEASON_STARS } from '../../../shared/season.ts'
 import { weaponLevel, weaponLevelBonus, weaponXpFor } from '../../../shared/progression.ts'
 import { randomAvatar, sanitizeAvatar } from '../../../shared/avatar.ts'
 import { analyzeStrokes, autoModelParams, computeStats, presetStrokes, type ModelParams, type Stroke } from '../../../shared/weapon.ts'
@@ -171,6 +173,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
+        await addStars(tx, p.userId!, SEASON_STARS[outcome])
         if (outcome === 'WIN') await progress(tx, p.userId!, 'WIN_GAMES', 1)
         if (battle.mode === 'AI') await progress(tx, p.userId!, 'AI_GAMES', 1)
         if (friendsInMatch) await progress(tx, p.userId!, 'PLAY_WITH_FRIENDS', 1)
@@ -185,7 +188,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
       levelUps = r.levelUps
       userBattle.delete(p.userId)
       if (battle.mode === 'AI') setStatus(p.userId, 'online')
-      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome } } satisfies BattleResult)
+      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] : 0 } } satisfies BattleResult)
       if (!valid && result.reason !== 'abandon' && !f.info.staff) {
         await notify(prisma, p.userId, 'REWARD', '전투 보상을 받지 못했어요', '전투에 거의 참여하지 않았거나 연결이 끊겨서 보상이 지급되지 않았어요.')
       }

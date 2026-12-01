@@ -80,6 +80,7 @@ const CharacterPage = lazy(() => import('@/pages/content/CharacterPage'))
 const GuildPage = lazy(() => import('@/pages/content/GuildPage'))
 const MapMakerPage = lazy(() => import('@/pages/content/MapMakerPage'))
 const OstPage = lazy(() => import('@/pages/content/OstPage'))
+const SeasonPage = lazy(() => import('@/pages/progress/SeasonPage'))
 const EmailLinkPage = lazy(() => import('@/pages/auth/EmailLinkPage'))
 const SupportPage = lazy(() => import('@/pages/content/SupportPage'))
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
@@ -143,6 +144,7 @@ export default function App() {
         <Route path="/guild" element={<RequireAuth><GuildPage /></RequireAuth>} />
         <Route path="/maps" element={<RequireAuth><MapMakerPage /></RequireAuth>} />
         <Route path="/ost" element={<RequireAuth><OstPage /></RequireAuth>} />
+        <Route path="/season" element={<RequireAuth><SeasonPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
         <Route path="/admin" element={<Suspense fallback={<FullLoading />}><AdminLayout /></Suspense>}>

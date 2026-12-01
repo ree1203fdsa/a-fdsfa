@@ -1,3 +1,5 @@
+import { addStars } from './season.ts'
+import { SEASON_STARS } from '../../../shared/season.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { ATTENDANCE_REWARDS } from '../../../shared/constants.ts'
@@ -41,6 +43,7 @@ attendanceRouter.post('/check', async (req, res) => {
     await tx.attendance.create({ data: { userId, date: today, streak, cycleDay, reward } })
     const g = await grant(tx, userId, 'attend:' + today, reward, 0, `${cycleDay}일차 출석 보상`)
     await progress(tx, userId, 'ATTEND', 1)
+    await addStars(tx, userId, SEASON_STARS.ATTEND)
     if (cycleDay === 7) await notify(tx, userId, 'REWARD', '🎉 7일 연속 출석 달성!', `특별 보상 ${reward}코인을 받았어요.`)
     return { streak, cycleDay, reward: g.coins }
   })

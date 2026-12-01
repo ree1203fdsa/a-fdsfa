@@ -1,4 +1,5 @@
 import { TOOLS, SLOT_EXPANSION } from './constants.ts'
+import { SEASON_ITEMS } from './season.ts'
 
 export interface ItemSeed {
   id: string
@@ -10,6 +11,8 @@ export interface ItemSeed {
   effect: Record<string, unknown>
   sortOrder: number
   limited?: boolean
+  /** Only from the season pass: never sold in the shop. */
+  seasonOnly?: boolean
 }
 
 const c = (slot: string, key: string, name: string, price: number, effect: Record<string, unknown>, description = ''): ItemSeed => ({
@@ -125,3 +128,9 @@ export const ITEM_SEEDS: ItemSeed[] = [
   p('decoration', 'hearts', '하트 뿅뿅', 400, { emoji: '💖' }),
   p('decoration', 'fire', '불꽃', 600, { emoji: '🔥' }),
 ]
+
+// 시즌 패스 한정 꾸미기
+ITEM_SEEDS.push(...SEASON_ITEMS.map((it, i) => ({
+  id: it.id, category: 'COSMETIC' as const, slot: it.slot, name: it.name, price: 0, effect: it.effect,
+  description: `시즌 패스 ${it.tier}단계 보상 (상점에서 팔지 않아요)`, sortOrder: 9000 + i, limited: true, seasonOnly: true,
+})))

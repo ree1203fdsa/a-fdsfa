@@ -1,6 +1,7 @@
 import { mapsRouter } from './maps.ts'
 import { emailMeRouter } from './email.ts'
 import { guildsRouter } from './guilds.ts'
+import { seasonRouter } from './season.ts'
 import { Router } from 'express'
 import { startOfKstMonth, nextKstMidnight } from '../../../shared/progression.ts'
 import { requireUser } from '../auth.ts'
@@ -31,6 +32,7 @@ apiRouter.use('/profile', profileRouter)
 apiRouter.use('/friends', friendsRouter)
 apiRouter.use('/guilds', guildsRouter)
 apiRouter.use('/maps', mapsRouter)
+apiRouter.use('/season', seasonRouter)
 apiRouter.use('/blocks', blocksRouter)
 apiRouter.use('/ranking', rankingRouter)
 apiRouter.use('/codex', codexRouter)

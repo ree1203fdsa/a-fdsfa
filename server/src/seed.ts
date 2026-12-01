@@ -9,7 +9,7 @@ async function main() {
   for (const it of ITEM_SEEDS) {
     await prisma.item.upsert({
       where: { id: it.id },
-      create: { id: it.id, category: it.category, slot: it.slot, name: it.name, description: it.description, price: it.price, effect: JSON.stringify(it.effect), sortOrder: it.sortOrder, limited: it.limited ?? false },
+      create: { id: it.id, category: it.category, slot: it.slot, name: it.name, description: it.description, price: it.price, effect: JSON.stringify(it.effect), sortOrder: it.sortOrder, limited: it.limited ?? false, onSale: !it.seasonOnly },
       update: {},
     })
   }

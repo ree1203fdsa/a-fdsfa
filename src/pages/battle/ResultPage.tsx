@@ -61,6 +61,7 @@ export default function ResultPage() {
               <div className="flex justify-center gap-6 font-num text-2xl font-bold">
                 <span>🪙 +<CountUp to={result.reward.coins} delay={500} /></span>
                 <span>✨ +<CountUp to={result.reward.xp} delay={650} /> XP</span>
+                {Boolean(result.reward.stars) && <span>⭐ +<CountUp to={result.reward.stars ?? 0} delay={800} ms={500} /></span>}
               </div>
               {result.reward.levelUps.length > 0 && <p className="animate-count mt-3 rounded-xl bg-gradient-to-r from-[#ff5fa2] via-[#ffd23f] to-[#3ddc84] px-3 py-2 font-display text-2xl text-[#141a3a]" style={{ animationDelay: '1.1s' }}>🎉 레벨 업! Lv. {result.reward.levelUps.at(-1)}</p>}
             </>
