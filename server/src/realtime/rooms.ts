@@ -26,6 +26,8 @@ export interface Room {
   mapName?: string
   /** 파티: every member on RED together, AI players on BLUE. */
   party: boolean
+  /** 'paint' = 색칠 땅따먹기 */
+  rule?: 'team' | 'paint'
   aiLevel: AiDifficulty
   status: 'WAITING' | 'PLAYING'
   members: Member[]
@@ -55,7 +57,7 @@ async function newCode() {
 
 function view(r: Room) {
   return {
-    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, mapName: r.mapName, fillBots: r.fillBots, party: r.party, aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
+    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, mapName: r.mapName, fillBots: r.fillBots, party: r.party, rule: r.rule ?? 'team', aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
     members: r.members, chat: r.chat.slice(-50),
   }
 }
@@ -206,7 +208,11 @@ export function setupRooms(io: Server, socket: Socket) {
   socket.on('room:settings', (raw: unknown) => {
     const r = myRoom()
     if (!r || r.hostId !== userId || r.status !== 'WAITING') return
-    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string }
+    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string; rule?: string }
+    if (o.rule === 'paint' || o.rule === 'team') {
+      r.rule = o.rule
+      system(r, o.rule === 'paint' ? '🖌️ 색칠 땅따먹기: 바닥을 더 넓게 칠한 팀이 이겨요!' : '⚔️ 팀 대전: 상대 팀을 모두 쓰러뜨리면 이겨요!')
+    }
     if (typeof o.party === 'boolean' && o.party !== r.party) {
       if (o.party && r.members.length > 2) return
       r.party = o.party
@@ -315,7 +321,7 @@ export function setupRooms(io: Server, socket: Socket) {
     const custom = r.mapId.startsWith('custom:') ? await customMapFor(r.mapId, r.hostId) : null
     const mapId = custom ? custom.id : r.mapId === 'random' || !MAPS[r.mapId] ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
     await launchBattle(io, {
-      mode: 'FRIEND', mapId, ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
+      mode: 'FRIEND', mapId, rule: r.rule ?? 'team', ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots ? 'normal' : null, roomId: r.dbId, players,
       onDone: () => {
         // Back to the waiting room after the match.
         if (!rooms.has(r.code)) return

@@ -1,7 +1,7 @@
 import {
   COMBO_WINDOW, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
   SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
-  type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES } from '../../../shared/battle.ts'
+  type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES, PAINT_GRID, type BattleRule } from '../../../shared/battle.ts'
 import type { AiDifficulty, Team, WeaponType } from '../../../shared/constants.ts'
 import { MAPS, inLava, onIce, onPad, resolveCollisions, segmentBlocked, type MapDef } from '../../../shared/maps.ts'
 import { combatProfile, specialBonus, toolsUsed } from '../../../shared/weapon.ts'
@@ -42,6 +42,7 @@ export interface Fighter {
   inputs: number
   inputWindow: { start: number; count: number }
   lastActiveAt: number
+  respawnAt: number
 }
 
 interface Projectile {
@@ -74,6 +75,10 @@ export class Battle {
   time = 0
   started = false
   ended = false
+  rule: BattleRule = 'team'
+  /** 색칠 땅따먹기 board: 0 empty, 1 RED, 2 BLUE */
+  paint: Uint8Array
+  private paintCount = { RED: 0, BLUE: 0 }
   private ticks = 0
   private projectiles: Projectile[] = []
   private nextProjectile = 1
@@ -81,13 +86,15 @@ export class Battle {
   private timer: ReturnType<typeof setInterval> | null = null
   private hooks: BattleHooks
 
-  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef }) {
+  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef; rule?: BattleRule }) {
     this.matchId = opts.matchId
     this.mode = opts.mode
     this.map = opts.map ?? MAPS[opts.mapId] ?? MAPS.arena
     this.durationSec = opts.durationSec
     this.difficulty = opts.difficulty
     this.hooks = opts.hooks
+    this.rule = opts.rule ?? 'team'
+    this.paint = new Uint8Array(PAINT_GRID * PAINT_GRID)
     const spawnIdx = { RED: 0, BLUE: 0 }
     this.fighters = opts.players.map((p) => {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
@@ -101,7 +108,7 @@ export class Battle {
         attackHeldSince: null, cooldownUntil: 0, combo: 0, lastAttackAt: -9, act: 'idle', actAt: 0, stunUntil: 0,
         dodgeUntil: 0, dodgeReadyAt: 0, dodgeDir: [0, 0], dashUntil: 0, dashHit: new Set(), buffUntil: 0, shieldUntil: 0,
         burst: { left: 0, next: 0 }, ammo: prof.magazine, reloadUntil: 0, kills: 0, deaths: 0, damage: 0,
-        connected: true, inputs: 0, inputWindow: { start: 0, count: 0 }, lastActiveAt: 0,
+        connected: true, inputs: 0, inputWindow: { start: 0, count: 0 }, lastActiveAt: 0, respawnAt: 0,
       } satisfies Fighter
     })
   }
@@ -152,7 +159,37 @@ export class Battle {
     this.events.push({ e: connected ? 'reconnect' : 'disconnect', who: id })
   }
 
+  /** Paints the floor around (x, z) in a team's colour (색칠 땅따먹기). */
+  paintAt(x: number, z: number, r: number, team: Team) {
+    if (this.rule !== 'paint') return
+    const half = this.map.half
+    const cell = (half * 2) / PAINT_GRID
+    const v = team === 'RED' ? 1 : 2
+    const c0 = Math.max(0, Math.floor((x - r + half) / cell)), c1 = Math.min(PAINT_GRID - 1, Math.floor((x + r + half) / cell))
+    const r0 = Math.max(0, Math.floor((z - r + half) / cell)), r1 = Math.min(PAINT_GRID - 1, Math.floor((z + r + half) / cell))
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        const cx = -half + (col + 0.5) * cell, cz = -half + (row + 0.5) * cell
+        if ((cx - x) ** 2 + (cz - z) ** 2 > r * r) continue
+        const i = row * PAINT_GRID + col
+        const old = this.paint[i]
+        if (old === v) continue
+        if (old === 1) this.paintCount.RED--
+        else if (old === 2) this.paintCount.BLUE--
+        this.paint[i] = v
+        this.paintCount[team]++
+      }
+    }
+  }
+
+  /** Painted share of the floor in percent. */
+  paintShare() {
+    const total = PAINT_GRID * PAINT_GRID
+    return { RED: Math.round((this.paintCount.RED / total) * 100), BLUE: Math.round((this.paintCount.BLUE / total) * 100) }
+  }
+
   score() {
+    if (this.rule === 'paint') return this.paintShare()
     const s = { RED: 0, BLUE: 0 }
     for (const f of this.fighters) s[f.team] += f.kills * 100 + f.damage
     return s
@@ -175,6 +212,13 @@ export class Battle {
     this.ticks++
     for (const f of this.fighters) if (f.info.bot && f.alive) this.hooks.think?.(this, f)
     for (const f of this.fighters) this.updateFighter(f)
+    if (this.rule === 'paint') {
+      for (const f of this.fighters) {
+        // walking paints the floor; knocked-out players come back after 3 seconds
+        if (f.alive && f.y < 0.4) this.paintAt(f.x, f.z, 1.25, f.team)
+        if (!f.alive && f.respawnAt && this.time >= f.respawnAt) this.respawn(f)
+      }
+    }
     this.separate()
     this.updateProjectiles()
     if (this.events.length) {
@@ -308,6 +352,8 @@ export class Battle {
   }
 
   private meleeArc(f: Fighter, reach: number, arc: number, dmg: number, crit: boolean) {
+    // a swing paints the floor in front of you (색칠 땅따먹기)
+    this.paintAt(f.x - Math.sin(f.yaw) * reach * 0.6, f.z - Math.cos(f.yaw) * reach * 0.6, Math.max(1, reach * 0.55), f.team)
     for (const o of this.enemiesOf(f)) {
       const dx = o.x - f.x, dz = o.z - f.z
       const dist = Math.hypot(dx, dz)
@@ -349,6 +395,8 @@ export class Battle {
         const target = this.enemiesOf(p.owner).find((o) => Math.hypot(o.x - p.x, o.z - p.z) < PLAYER_RADIUS + 0.3 && p.y > o.y - 0.2 && p.y < o.y + 2.2)
         if (target || hitWall || hitGround || p.left <= 0) {
           dead = true
+          // shots splash paint where they land
+          if (!target && !p.explode) this.paintAt(p.x, p.z, 1.1, p.team)
           if (p.explode > 0) this.explode(p.owner, p.x, p.z, p.explode, p.dmg, 'paint_bomb')
           else if (target) this.damage(p.owner, target, p.dmg, false, [p.x, p.z])
         }
@@ -360,6 +408,7 @@ export class Battle {
 
   private explode(from: Fighter, x: number, z: number, r: number, dmg: number, kind: string) {
     this.events.push({ e: 'special', who: from.id, kind, x, z, r })
+    this.paintAt(x, z, r, from.team)
     for (const o of this.enemiesOf(from)) if (Math.hypot(o.x - x, o.z - z) < r + PLAYER_RADIUS) this.damage(from, o, dmg, true, [x, z])
   }
 
@@ -462,6 +511,13 @@ export class Battle {
     }
   }
 
+  private respawn(f: Fighter) {
+    const list = this.map.spawns[f.team]
+    const [sx, sz] = list[Math.floor(Math.random() * list.length)]
+    Object.assign(f, { x: sx, y: 0, z: sz, vx: 0, vy: 0, vz: 0, hp: MAX_HP, alive: true, act: 'idle', actAt: this.time, respawnAt: 0, stunUntil: 0, shieldUntil: this.time + 1.5 })
+    this.events.push({ e: 'reconnect', who: f.id })
+  }
+
   private alive(f: Fighter) {
     return f.alive && !this.ended
   }
@@ -490,6 +546,7 @@ export class Battle {
     from.sp = Math.min(100, from.sp + dmg * 0.8 * from.prof.specialRate)
     to.sp = Math.min(100, to.sp + dmg * 0.4)
     this.events.push({ e: 'hit', from: from.id, to: to.id, dmg, x: to.x, y: to.y + 1.2, z: to.z, blocked, crit })
+    this.paintAt(to.x, to.z, 1.4, from.team)
     if (to.hp <= 0) {
       to.hp = 0
       to.alive = false
@@ -498,6 +555,10 @@ export class Battle {
       to.vx = to.vz = 0
       from.kills++
       to.deaths++
+      if (this.rule === 'paint') {
+        to.respawnAt = this.time + 3
+        this.paintAt(to.x, to.z, 2.6, from.team)
+      }
       this.events.push({ e: 'kill', from: from.id, to: to.id })
       // AI players sometimes celebrate a takedown
       if (from.info.bot && Math.random() < 0.35) this.emote(from.id, [0, 4, 5, 8][Math.floor(Math.random() * 4)])
@@ -535,10 +596,18 @@ export class Battle {
         reload: f.reloadUntil ? r2(Math.max(0, f.reloadUntil - this.time)) : 0, shield: this.time < f.shieldUntil ? 1 : 0,
       })),
       projectiles: this.projectiles.map((p) => ({ id: p.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), kind: p.kind, team: p.team })),
+      ...(this.rule === 'paint' ? { paint: Array.from(this.paint).join('') } : {}),
     }
   }
 
   private checkEnd() {
+    if (this.rule === 'paint') {
+      if (this.time >= this.durationSec) {
+        const s = this.paintShare()
+        this.finish(s.RED === s.BLUE ? 'DRAW' : s.RED > s.BLUE ? 'RED' : 'BLUE', 'time')
+      }
+      return
+    }
     const redAlive = this.fighters.some((f) => f.team === 'RED' && f.alive)
     const blueAlive = this.fighters.some((f) => f.team === 'BLUE' && f.alive)
     if (!redAlive || !blueAlive) return this.finish(!redAlive && !blueAlive ? 'DRAW' : redAlive ? 'RED' : 'BLUE', 'elimination')

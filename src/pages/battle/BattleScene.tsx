@@ -9,6 +9,7 @@ import { sfx } from '@/lib/sound'
 import { battleEvents, interpolatedPlayers, interpolatedProjectiles } from '@/stores/battle'
 import { Character, lookFromAvatar, type Pose } from '@/three/Character'
 import { MapView } from '@/three/battle/MapView'
+import { PaintFloor } from './PaintFloor'
 import { buildWeapon } from '@/three/weaponMesh'
 import type { CameraState } from './useBattleInput'
 
@@ -202,6 +203,7 @@ export function BattleScene({ init, cam, quality }: { init: BattleInit; cam: Rea
   return (
     <>
       <MapView map={map} quality={quality} />
+      {init.rule === 'paint' && <PaintFloor half={map.half} />}
       {init.players.map((p) => <Fighter key={p.id} info={p} isMe={p.id === init.you} />)}
       <Projectiles />
       <Effects me={init.you} init={init} />

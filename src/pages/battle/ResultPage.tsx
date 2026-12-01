@@ -46,7 +46,7 @@ export default function ResultPage() {
         <p className="text-7xl">{outcome === 'WIN' ? '🏆' : outcome === 'LOSS' ? '💧' : '🤝'}</p>
         <h1 className={cx('text-outline font-display text-6xl', outcome === 'WIN' ? 'text-accent-2' : outcome === 'LOSS' ? 'text-[#9fb6ff]' : 'text-white')}>{title}</h1>
         <p className="mt-1 text-dim">
-          {result.reason === 'elimination' ? (outcome === 'LOSS' ? '우리 팀이 모두 쓰러졌어요' : outcome === 'WIN' ? '상대 팀을 모두 쓰러뜨렸어요' : '양 팀 모두 쓰러졌어요') : result.reason === 'time' ? '시간 종료 · 점수 비교' : '전투가 중단됐어요'} · {result.durationSec}초
+          {result.reason === 'elimination' ? (outcome === 'LOSS' ? '우리 팀이 모두 쓰러졌어요' : outcome === 'WIN' ? '상대 팀을 모두 쓰러뜨렸어요' : '양 팀 모두 쓰러졌어요') : result.reason === 'time' ? (init.rule === 'paint' ? '시간 종료 · 칠한 넓이 비교' : '시간 종료 · 점수 비교') : '전투가 중단됐어요'} · {result.durationSec}초
         </p>
       </div>
       <div className="flex items-center gap-4 font-num text-4xl font-bold">

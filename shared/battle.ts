@@ -61,6 +61,8 @@ export interface BattlePlayerInfo {
 }
 
 export interface BattleInit {
+  /** 'paint' = 색칠 땅따먹기 (most floor painted wins, knocked-out players come back) */
+  rule?: BattleRule
   matchId: number
   mode: 'AI' | 'FRIEND'
   mapId: string
@@ -103,10 +105,15 @@ export interface ProjectileSnap {
   team: Team
 }
 
+/** 색칠 땅따먹기: the floor is a PAINT_GRID×PAINT_GRID board; a snapshot carries it as '0'/'1'(RED)/'2'(BLUE) chars. */
+export const PAINT_GRID = 24
+export type BattleRule = 'team' | 'paint'
+
 export interface BattleSnapshot {
   t: number
   remaining: number
   score: { RED: number; BLUE: number }
+  paint?: string
   players: PlayerSnap[]
   projectiles: ProjectileSnap[]
 }

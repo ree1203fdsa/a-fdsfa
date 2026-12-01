@@ -21,6 +21,7 @@ export default function PlayPage() {
   const [mapId, setMapId] = useState('random')
   const myMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string; owner?: string }[]; public: { id: number; name: string; owner?: string }[] }>('/maps') })
   const [teamSize, setTeamSize] = useState<1 | 2>(2)
+  const [rule, setRule] = useState<'team' | 'paint'>('team')
   const [starting, setStarting] = useState(false)
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
   const equipped = weapons.data?.weapons.find((w) => w.id === weapons.data?.equippedWeaponId)
@@ -32,7 +33,7 @@ export default function PlayPage() {
       setStarting(false)
       toast.error('서버 응답이 없어요. 잠시 후 다시 시도해 주세요.')
     }, 10_000)
-    s.emit('battle:start-ai', { difficulty, mapId, teamSize }, (r: { ok: boolean; error?: string }) => {
+    s.emit('battle:start-ai', { difficulty, mapId, teamSize, rule }, (r: { ok: boolean; error?: string }) => {
       clearTimeout(timeout)
       if (!r.ok) {
         setStarting(false)
@@ -114,6 +115,17 @@ export default function PlayPage() {
                 </>
               ) : null}
               <button onClick={() => nav('/maps')} className="text-sm font-bold text-accent underline">🗺️ 맵 제작소에서 나만의 맵 그리기</button>
+            </section>
+            <section className="panel cut-lg space-y-2 p-4">
+              <h3 className="font-display text-lg">🎮 게임 방식</h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {([['team', '⚔️ 팀 대전', '상대 팀을 모두 쓰러뜨리면 승리'], ['paint', '🖌️ 색칠 땅따먹기', '바닥을 더 넓게 칠한 팀이 승리']] as const).map(([v, l, d]) => (
+                  <button key={v} onClick={() => setRule(v)} className={cx('rounded-xl border-2 px-2 py-2 text-left', rule === v ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/5')}>
+                    <span className="block text-sm font-bold">{l}</span>
+                    <span className="block text-xs text-dim">{d}</span>
+                  </button>
+                ))}
+              </div>
             </section>
             <section className="panel cut-lg space-y-2 p-4">
               <h3 className="font-display text-lg">👥 팀 구성</h3>

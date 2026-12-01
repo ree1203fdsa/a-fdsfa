@@ -50,7 +50,7 @@ export function BattleIntro({ init, countdown }: { init: BattleInit; countdown: 
     <div className="absolute inset-0 grid place-items-center bg-[#0b0f24]/70 p-3">
       <div className="w-full max-w-xl">
         <p className="animate-fade-up mb-3 text-center">
-          <span className="inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{map.emoji} {map.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}</span>
+          <span className="inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{map.emoji} {map.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}{init.rule === 'paint' ? ' · 🖌️ 색칠 땅따먹기' : ''}</span>
         </p>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="space-y-1.5">{red.map((p, i) => <Row key={p.id} p={p} me={p.id === init.you && !init.spectator} side="l" i={i} />)}</div>
@@ -64,7 +64,7 @@ export function BattleIntro({ init, countdown }: { init: BattleInit; countdown: 
             <p className="font-display text-3xl text-[#ffd23f]" style={outline}>{countdown ? '준비!' : '상대를 기다리는 중...'}</p>
           )}
         </div>
-        <Tip />
+        {init.rule === 'paint' ? <p className="mx-auto max-w-xs text-center text-sm font-bold text-[#ffd23f]">🖌️ 걷고 때리면 바닥이 우리 팀 색으로 칠해져요. 끝날 때 더 넓게 칠한 팀이 이겨요! 쓰러져도 3초 뒤에 다시 나와요.</p> : <Tip />}
       </div>
     </div>
   )

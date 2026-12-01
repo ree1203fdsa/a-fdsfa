@@ -1,6 +1,6 @@
 import { kstDateKey } from '../../../shared/progression.ts'
 import type { Server, Socket } from 'socket.io'
-import { sanitizeInput, type BattleInit, type BattlePlayerInfo, type BattleResult, type BattleWeaponInfo } from '../../../shared/battle.ts'
+import { sanitizeInput, type BattleRule, type BattleInit, type BattlePlayerInfo, type BattleResult, type BattleWeaponInfo } from '../../../shared/battle.ts'
 import { AI_DIFFICULTIES, PALETTE, WEAPON_INFO, WEAPON_TYPES, type AiDifficulty, type Team, type WeaponType } from '../../../shared/constants.ts'
 import { MAPS, type MapDef } from '../../../shared/maps.ts'
 import { customMapFor } from '../routes/maps.ts'
@@ -75,13 +75,13 @@ export function inBattle(userId: number) {
 
 /** Builds a battle, wires it to sockets, and starts it once every human is ready (or after 8s). */
 export async function launchBattle(io: Server, opts: {
-  mode: 'AI' | 'FRIEND'; mapId: string; difficulty: AiDifficulty | null; roomId?: number; players: BattlePlayerInfo[]; onDone?: () => void; map?: MapDef
+  mode: 'AI' | 'FRIEND'; mapId: string; difficulty: AiDifficulty | null; roomId?: number; players: BattlePlayerInfo[]; onDone?: () => void; map?: MapDef; rule?: BattleRule
 }) {
   const cfg = await getBattle()
   const match = await prisma.match.create({ data: { mode: opts.mode, mapId: opts.mapId, aiDifficulty: opts.difficulty, roomId: opts.roomId } })
   const room = 'battle:' + match.id
   const battle = new Battle({
-    matchId: match.id, mode: opts.mode, mapId: opts.mapId, durationSec: cfg.durationSec, difficulty: opts.difficulty, players: opts.players, map: opts.map,
+    matchId: match.id, mode: opts.mode, mapId: opts.mapId, durationSec: cfg.durationSec, difficulty: opts.difficulty, players: opts.players, map: opts.map, rule: opts.rule,
     hooks: {
       think,
       emit: (event, data) => io.to(room).emit(event, data),
@@ -100,7 +100,7 @@ export async function launchBattle(io: Server, opts: {
   for (const s of sockets) if (opts.players.some((p) => p.userId === s.data.userId)) s.join(room)
   for (const p of opts.players) {
     if (!p.userId) continue
-    const init: BattleInit = { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: cfg.durationSec, difficulty: opts.difficulty, you: p.id, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}) }
+    const init: BattleInit = { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: cfg.durationSec, difficulty: opts.difficulty, you: p.id, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}), ...(opts.rule === 'paint' ? { rule: 'paint' as const } : {}) }
     io.to('user:' + p.userId).emit('battle:init', init)
   }
   const ready = new Set<number>()
@@ -229,7 +229,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     const reply = typeof ack === 'function' ? ack : () => {}
     try {
       if (userBattle.has(userId)) return reply({ ok: false, error: '이미 진행 중인 전투가 있어요.' })
-      const o = (raw ?? {}) as { difficulty?: string; mapId?: string; teamSize?: number }
+      const o = (raw ?? {}) as { difficulty?: string; mapId?: string; teamSize?: number; rule?: string }
       const difficulty = (AI_DIFFICULTIES as readonly string[]).includes(o.difficulty ?? '') ? (o.difficulty as AiDifficulty) : 'normal'
       const cfg = await getBattle()
       const maps = cfg.enabledMaps.filter((m) => MAPS[m])
@@ -250,7 +250,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       let i = 0
       if (teamSize === 2) addBot('RED', i++)
       for (let k = 0; k < teamSize; k++) addBot('BLUE', i++)
-      const matchId = await launchBattle(io, { mode: 'AI', mapId, difficulty, players, ...(custom ? { map: custom } : {}) })
+      const matchId = await launchBattle(io, { mode: 'AI', mapId, difficulty, players, rule: o.rule === 'paint' ? 'paint' : 'team', ...(custom ? { map: custom } : {}) })
       reply({ ok: true, matchId })
     } catch (e) {
       console.error('[battle:start-ai]', e)
@@ -271,7 +271,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     if (typeof ack !== 'function') return
     if (!cur || !b || b.ended) return ack(null)
     socket.join('battle:' + b.matchId)
-    ack({ matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}) } satisfies BattleInit)
+    ack({ matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule === 'paint' ? { rule: 'paint' as const } : {}) } satisfies BattleInit)
   })
 
   socket.on('battle:input', (raw: unknown) => {
@@ -294,7 +294,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       const b = cur && battles.get(cur.matchId)
       if (!cur || !b || b.ended) return reply({ ok: false, error: '친구가 지금 전투 중이 아니에요.' })
       socket.join(['battle:' + b.matchId, 'watch:' + b.matchId])
-      reply({ ok: true, init: { matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), spectator: true, ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}) } })
+      reply({ ok: true, init: { matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), spectator: true, ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule === 'paint' ? { rule: 'paint' as const } : {}) } })
     } catch {
       reply({ ok: false, error: '관전을 시작하지 못했어요.' })
     }

@@ -173,12 +173,12 @@ function Hud({ init }: { init: BattleInit }) {
       {/* ── top scoreboard ── */}
       <div className="absolute inset-x-0 top-2 flex justify-center">
         <div className="flex items-stretch overflow-hidden rounded-2xl border-2 border-[#12131c] shadow-[0_4px_0_#12131c]">
-          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={outline}>{snap?.score.RED ?? 0}</div>
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={outline}>{snap?.score.RED ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
           <div className={cx('flex flex-col items-center justify-center bg-[#141a3a] px-4 py-0.5', left <= 30 && 'animate-pulse')}>
             <span className={cx('font-num text-2xl font-bold leading-none', left <= 30 && 'text-[#ffd23f]')}>{mm}:{ss}</span>
             <span className="text-[10px] font-bold text-white/70">{mapForInit(init).emoji} {mapForInit(init).name}</span>
           </div>
-          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={outline}>{snap?.score.BLUE ?? 0}</div>
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={outline}>{snap?.score.BLUE ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
         </div>
       </div>
 
@@ -287,7 +287,7 @@ function Hud({ init }: { init: BattleInit }) {
       {!spectator && meSnap && !meSnap.alive && !banner && (
         <div className="absolute inset-x-0 top-1/3 text-center">
           <p className="font-display text-4xl" style={outline}>쓰러졌어요!</p>
-          <p className="text-sm" style={{ textShadow: '0 1px 2px #000' }}>팀원을 관전하는 중이에요</p>
+          <p className="text-sm" style={{ textShadow: '0 1px 2px #000' }}>{init.rule === 'paint' ? '3초 뒤에 다시 나와요!' : '팀원을 관전하는 중이에요'}</p>
         </div>
       )}
       {!snap && <BattleIntro init={init} countdown={countdown} />}
