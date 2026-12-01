@@ -1,3 +1,4 @@
+import { battleMode } from '@/lib/native'
 import { Canvas } from '@react-three/fiber'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -20,6 +21,12 @@ export default function BattlePage() {
   const init = useBattle((s) => s.init)
   const result = useBattle((s) => s.result)
   const [syncing, setSyncing] = useState(!init)
+
+  // In the Android app the battle is played in landscape, full screen.
+  useEffect(() => {
+    void battleMode(true)
+    return () => void battleMode(false)
+  }, [])
 
   // Recover the battle after a page refresh.
   useEffect(() => {

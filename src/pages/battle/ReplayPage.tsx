@@ -6,6 +6,7 @@ import type { BattleEvent, BattleInit, BattleResult, BattleSnapshot } from '@sha
 import { mapForInit } from '@shared/maps'
 import { Button, cx, ErrorBox, Loading } from '@/components/ui'
 import { api } from '@/lib/api'
+import { battleMode } from '@/lib/native'
 import { useAuth } from '@/stores/auth'
 import { battleEvents, useBattle } from '@/stores/battle'
 import { BattleScene } from './BattleScene'
@@ -53,7 +54,10 @@ export default function ReplayPage() {
     useBattle.getState().setInit({ ...data.init, you: follow, spectator: true } as BattleInit)
   }, [data, follow])
 
-  useEffect(() => () => useBattle.getState().reset(), [])
+  useEffect(() => {
+    void battleMode(true)
+    return () => { void battleMode(false); useBattle.getState().reset() }
+  }, [])
 
   // playback clock: pushes recorded snapshots/events as if they were arriving live
   useEffect(() => {
