@@ -13,7 +13,7 @@ import { randomAvatar, sanitizeAvatar } from '../../../shared/avatar.ts'
 import { analyzeStrokes, autoModelParams, computeStats, presetStrokes, type ModelParams, type Stroke } from '../../../shared/weapon.ts'
 import { prisma, parseJson } from '../db.ts'
 import { getBattle, getRewards } from '../services/config.ts'
-import { grant, notify } from '../services/economy.ts'
+import { grant, notify, changeGems } from '../services/economy.ts'
 import { progress } from '../services/missions.ts'
 import { Battle } from './engine.ts'
 import { think } from './ai.ts'
@@ -193,6 +193,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
+        if (battle.rule === 'raid' && outcome === 'WIN') await changeGems(tx, p.userId!, 5)
         await addStars(tx, p.userId!, SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0))
         if (outcome === 'WIN') await progress(tx, p.userId!, 'WIN_GAMES', 1)
         if (battle.mode === 'AI') await progress(tx, p.userId!, 'AI_GAMES', 1)

@@ -8,7 +8,7 @@ import { sfx } from '@/lib/sound'
 import { useAuth } from '@/stores/auth'
 import { toast } from '@/stores/toast'
 
-interface Reward { tier: number; coins: number; xp: number; itemId: string | null; label: string; emoji: string; slot: string | null }
+interface Reward { tier: number; coins: number; xp: number; gems: number; itemId: string | null; label: string; emoji: string; slot: string | null }
 interface SeasonData {
   season: { key: string; number: number; name: string; endsAt: string }
   stars: number; tier: number; claimed: number[]; starsPerTier: number; rewards: Reward[]
@@ -33,9 +33,9 @@ export default function SeasonPage() {
   async function claim(tier?: number) {
     setBusy(tier ?? 'all')
     try {
-      const r = await api.post<{ coins: number; xp: number; items: string[]; tiers: number[] }>('/season/claim', tier ? { tier } : {})
+      const r = await api.post<{ coins: number; xp: number; gems: number; items: string[]; tiers: number[] }>('/season/claim', tier ? { tier } : {})
       sfx.coin()
-      const parts = [r.coins && `🪙 +${r.coins}`, r.xp && `✨ +${r.xp} XP`, ...r.items.map((i) => `🎁 ${i}`)].filter(Boolean)
+      const parts = [r.coins && `🪙 +${r.coins}`, r.xp && `✨ +${r.xp} XP`, r.gems && `💎 +${r.gems}`, ...r.items.map((i) => `🎁 ${i}`)].filter(Boolean)
       toast.coin(`${r.tiers.length}단계 보상 획득! ${parts.join(' · ')}`)
       await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['season'] }), qc.invalidateQueries({ queryKey: ['shop'] })])
     } catch (e) {
@@ -92,7 +92,7 @@ export default function SeasonPage() {
                 <div className={cx('grid size-11 shrink-0 place-items-center rounded-xl font-display text-lg', reached ? 'bg-[#ffd23f] text-[#141a3a]' : 'bg-white/10')}>{r.tier}</div>
                 <span className={cx('text-3xl', big && 'animate-float')}>{r.itemId ? SLOT_EMOJI[r.slot ?? ''] ?? '🎁' : r.emoji}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{r.label}</p>
+                  <p className="truncate font-bold">{r.label}{r.gems > 0 && <span className="ml-1 text-[#9fe9ff]">+💎{r.gems}</span>}</p>
                   <p className="text-xs text-dim">{big ? `시즌 한정 꾸미기${r.coins ? ` + ${r.coins}코인` : ''}` : `별 ${r.tier * d.starsPerTier}개 모으면`}</p>
                 </div>
                 {got ? (

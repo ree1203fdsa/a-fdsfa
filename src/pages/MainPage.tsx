@@ -84,7 +84,7 @@ export default function MainPage() {
 
       <div className="safe-pt safe-pb pointer-events-none relative z-10 flex h-full flex-col gap-3 p-3 sm:p-4" style={{ ['--pt' as string]: '0.75rem', ['--pb' as string]: '0.75rem' }}>
         {/* ── top bar ── */}
-        <header className="pointer-events-auto flex flex-wrap items-start gap-2">
+        <header className="pointer-events-auto flex items-start gap-1.5 sm:flex-wrap sm:gap-2">
           <IconButton label="메뉴" className="!size-10 text-xl sm:!size-12 sm:text-2xl" onClick={() => setMenuOpen(true)}>☰</IconButton>
           <IconButton label="알림" className="!size-10 text-lg sm:!size-12 sm:text-xl" badge={home.data?.unread} onClick={() => nav('/notifications')}>🔔</IconButton>
           <button onClick={() => nav('/profile')} className="panel cut-lg flex min-w-0 shrink items-center gap-2 py-1 pl-1 pr-2.5 text-left sm:ml-1 sm:gap-3 sm:py-1.5 sm:pl-1.5 sm:pr-4">
@@ -99,11 +99,17 @@ export default function MainPage() {
             </span>
           </button>
           <div className="flex-1" />
-          <button onClick={() => nav('/shop')} className="panel cut-lg flex h-10 shrink-0 items-center gap-1 pl-1 pr-2 sm:h-12 sm:gap-2 sm:pl-1.5 sm:pr-1.5">
-            <span className="grid size-7 place-items-center rounded-full bg-gradient-to-b from-[#ffe25a] to-[#f0a400] text-sm shadow-inner sm:size-9 sm:text-lg">🪙</span>
-            <span className="min-w-[2rem] text-right font-num text-base font-bold tabular-nums sm:min-w-[4.5rem] sm:text-xl">{user.coins.toLocaleString()}</span>
-            <span className="gloss hidden size-8 place-items-center rounded-lg bg-gradient-to-b from-[#5cb6ff] to-blue text-xl font-bold leading-none sm:grid">+</span>
-          </button>
+          <div className="panel cut-lg flex h-10 shrink-0 items-center gap-1.5 pl-1 pr-1.5 sm:h-12 sm:gap-2 sm:pl-1.5">
+            <button onClick={() => nav('/shop?tab=gems')} className="flex items-center gap-0.5 sm:gap-1" aria-label="보석 상점">
+              <span className="grid size-6 place-items-center rounded-full bg-gradient-to-b from-[#9fe9ff] to-[#3b8cff] text-xs shadow-inner sm:size-9 sm:text-lg">💎</span>
+              <span className="font-num text-sm font-bold tabular-nums sm:text-xl">{(user.gems ?? 0).toLocaleString()}</span>
+            </button>
+            <button onClick={() => nav('/shop')} className="flex items-center gap-0.5 sm:gap-1" aria-label="상점">
+              <span className="grid size-6 place-items-center rounded-full bg-gradient-to-b from-[#ffe25a] to-[#f0a400] text-xs shadow-inner sm:size-9 sm:text-lg">🪙</span>
+              <span className="font-num text-sm font-bold tabular-nums sm:min-w-[4.5rem] sm:text-right sm:text-xl">{user.coins.toLocaleString()}</span>
+              <span className="gloss hidden size-8 place-items-center rounded-lg bg-gradient-to-b from-[#5cb6ff] to-blue text-xl font-bold leading-none sm:grid">+</span>
+            </button>
+          </div>
           <IconButton label="설정" className="hidden !size-12 text-2xl sm:grid" onClick={() => nav('/settings')}>⚙️</IconButton>
           <IconButton label="친구" className="hidden !size-12 text-2xl sm:grid" onClick={() => nav('/friends')}>👥</IconButton>
           {user.isStaff && (

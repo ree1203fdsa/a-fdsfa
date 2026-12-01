@@ -18,18 +18,19 @@ export const SEASON_ITEMS: { tier: number; id: string; slot: string; name: strin
   { tier: 30, id: 'cos_back_season_dragon', slot: 'back', name: '보라 드래곤 날개', effect: { shape: 'dragon', color: '#7b5cff' } },
 ]
 
-export interface SeasonReward { tier: number; coins: number; xp: number; itemId: string | null; label: string; emoji: string }
+export interface SeasonReward { tier: number; coins: number; xp: number; gems: number; itemId: string | null; label: string; emoji: string }
 
 export const SEASON_REWARDS: SeasonReward[] = Array.from({ length: SEASON_TIERS }, (_, i) => {
   const tier = i + 1
   const item = SEASON_ITEMS.find((x) => x.tier === tier)
-  if (item) return { tier, coins: tier * 20, xp: 0, itemId: item.id, label: item.name, emoji: '🎁' }
+  const gems = tier % 10 === 0 ? 20 : 0
+  if (item) return { tier, coins: tier * 20, xp: 0, gems, itemId: item.id, label: item.name, emoji: '🎁' }
   if (tier % 2 === 1) {
     const coins = 100 + tier * 10
-    return { tier, coins, xp: 0, itemId: null, label: `${coins}코인`, emoji: '🪙' }
+    return { tier, coins, xp: 0, gems, itemId: null, label: `${coins}코인`, emoji: '🪙' }
   }
   const xp = 80 + tier * 6
-  return { tier, coins: 0, xp, itemId: null, label: `경험치 ${xp}`, emoji: '✨' }
+  return { tier, coins: 0, xp, gems, itemId: null, label: `경험치 ${xp}`, emoji: '✨' }
 })
 
 export const tierOf = (stars: number) => Math.min(SEASON_TIERS, Math.floor(stars / STARS_PER_TIER))

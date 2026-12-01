@@ -1,9 +1,10 @@
+import { GEM_EXCHANGE } from '../../../shared/items.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { MAX_INVENTORY_SLOTS } from '../../../shared/constants.ts'
 import { prisma, parseJson } from '../db.ts'
 import { bad, conflict, notFound, parse, rateLimit } from '../http.ts'
-import { changeCoins, notify } from '../services/economy.ts'
+import { changeCoins, notify, changeGems } from '../services/economy.ts'
 import { adminPlay } from '../auth.ts'
 
 export const shopRouter = Router()
@@ -22,6 +23,7 @@ shopRouter.get('/', async (req, res) => {
   const isOwned = (id: string, category: string) => ownedMap.has(id) || (admin && category !== 'SLOT')
   res.json({
     coins: req.user!.coins,
+    gems: req.user!.gems,
     level: req.user!.level,
     adminPlay: admin,
     slots: req.user!.inventorySlots,
@@ -30,7 +32,7 @@ shopRouter.get('/', async (req, res) => {
       .filter((i) => i.onSale || ownedMap.has(i.id))
       .map((i) => ({
         id: i.id, category: i.category, slot: i.slot, name: i.name, description: i.description, price: i.price,
-        effect: parseJson(i.effect, {}), limited: i.limited, stock: i.stock,
+        effect: parseJson(i.effect, {}), limited: i.limited, stock: i.stock, gemPrice: i.gemPrice,
         available: i.onSale && (!i.saleEndAt || i.saleEndAt > now) && (i.stock === null || i.stock > 0),
         owned: isOwned(i.id, i.category), equipped: ownedMap.get(i.id)?.equipped ?? false,
       })),
@@ -56,17 +58,31 @@ shopRouter.post('/buy', rateLimit('buy', 30, 60_000), async (req, res) => {
     } else {
       const has = await tx.userItem.findUnique({ where: { userId_itemId: { userId, itemId } } })
       if (has && has.quantity > 0) throw conflict('이미 가지고 있는 아이템이에요.', 'ALREADY_OWNED')
-      await changeCoins(tx, userId, -item.price, `구매: ${item.name}`, 'item', item.id)
+      if (item.gemPrice) await changeGems(tx, userId, -item.gemPrice)
+      else await changeCoins(tx, userId, -item.price, `구매: ${item.name}`, 'item', item.id)
       if (has) await tx.userItem.update({ where: { id: has.id }, data: { quantity: 1 } })
       else await tx.userItem.create({ data: { userId, itemId } })
     }
     if (item.stock !== null) await tx.item.update({ where: { id: item.id }, data: { stock: { decrement: 1 } } })
     await tx.purchase.create({ data: { userId, itemId: item.id, price: item.price } })
-    await notify(tx, userId, 'PURCHASE', `${item.name} 구매 완료!`, `${item.price.toLocaleString()}코인을 사용했어요.`, { itemId: item.id })
+    await notify(tx, userId, 'PURCHASE', `${item.name} 구매 완료!`, item.gemPrice ? `보석 ${item.gemPrice}개를 사용했어요.` : `${item.price.toLocaleString()}코인을 사용했어요.`, { itemId: item.id })
     return item
   })
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { coins: true, inventorySlots: true } })
-  res.json({ ok: true, item: { id: result.id, name: result.name }, coins: u.coins, slots: u.inventorySlots })
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { coins: true, gems: true, inventorySlots: true } })
+  res.json({ ok: true, item: { id: result.id, name: result.name }, coins: u.coins, gems: u.gems, slots: u.inventorySlots })
+})
+
+/** 보석 → 코인 */
+shopRouter.post('/exchange', rateLimit('exchange', 20, 60_000), async (req, res) => {
+  const { pack } = parse(z.object({ pack: z.number().int().min(0).max(GEM_EXCHANGE.length - 1) }), req.body)
+  const p = GEM_EXCHANGE[pack]
+  const userId = req.user!.id
+  await prisma.$transaction(async (tx) => {
+    await changeGems(tx, userId, -p.gems)
+    await changeCoins(tx, userId, p.coins, `보석 ${p.gems}개 바꾸기`, 'gems')
+  })
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { coins: true, gems: true } })
+  res.json({ ok: true, coins: u.coins, gems: u.gems })
 })
 
 shopRouter.get('/history', async (req, res) => {

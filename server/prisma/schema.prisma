@@ -21,6 +21,8 @@ model User {
   level            Int       @default(1)
   xp               Int       @default(0)
   coins            Int       @default(0)
+  /// 보석: second currency for premium items
+  gems             Int       @default(0)
   avatar           String    @default("{}")
   profile          String    @default("{}")
   repWeaponId      Int?
@@ -183,6 +185,8 @@ model Item {
   name        String
   description String    @default("")
   price       Int
+  /// bought with 보석 instead of coins when set
+  gemPrice    Int?
   effect      String    @default("{}")
   onSale      Boolean   @default(true)
   limited     Boolean   @default(false)

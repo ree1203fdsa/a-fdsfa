@@ -9,7 +9,7 @@ import { bad, forbidden, idParam, notFound, parse, rateLimit } from '../http.ts'
 import { isStaff, meView } from '../auth.ts'
 import { sanitizeAvatar } from '../../../shared/avatar.ts'
 import { analyzeCharacterWithAi, aiAvailable } from '../services/ai.ts'
-import { grant, notify } from '../services/economy.ts'
+import { grant, notify, changeGems } from '../services/economy.ts'
 import { progress } from '../services/missions.ts'
 import { weaponView } from './weapons.ts'
 
@@ -44,7 +44,10 @@ attendanceRouter.post('/check', async (req, res) => {
     const g = await grant(tx, userId, 'attend:' + today, reward, 0, `${cycleDay}일차 출석 보상`)
     await progress(tx, userId, 'ATTEND', 1)
     await addStars(tx, userId, SEASON_STARS.ATTEND)
-    if (cycleDay === 7) await notify(tx, userId, 'REWARD', '🎉 7일 연속 출석 달성!', `특별 보상 ${reward}코인을 받았어요.`)
+    if (cycleDay === 7) {
+      await changeGems(tx, userId, 10)
+      await notify(tx, userId, 'REWARD', '🎉 7일 연속 출석 달성!', `특별 보상 ${reward}코인과 보석 10개를 받았어요.`)
+    }
     return { streak, cycleDay, reward: g.coins }
   })
   res.json(r)

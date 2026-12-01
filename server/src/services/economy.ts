@@ -27,6 +27,19 @@ export async function changeCoins(tx: Tx, userId: number, amount: number, reason
   emitToUser(userId, 'wallet', { coins: u.coins })
 }
 
+/** Adds or spends 보석 (fails when there are not enough). */
+export async function changeGems(tx: Tx, userId: number, amount: number) {
+  if (amount === 0) return
+  if (amount < 0) {
+    const r = await tx.user.updateMany({ where: { id: userId, gems: { gte: -amount } }, data: { gems: { increment: amount } } })
+    if (r.count === 0) throw new HttpError(400, '보석이 부족해요.', 'NOT_ENOUGH_GEMS')
+  } else {
+    await tx.user.update({ where: { id: userId }, data: { gems: { increment: amount } } })
+  }
+  const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { gems: true, coins: true } })
+  emitToUser(userId, 'wallet', { coins: u.coins, gems: u.gems })
+}
+
 export async function addXp(tx: Tx, userId: number, xp: number): Promise<number[]> {
   if (xp <= 0) return []
   const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { xp: true, level: true } })

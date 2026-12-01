@@ -13,6 +13,8 @@ export interface ItemSeed {
   limited?: boolean
   /** Only from the season pass: never sold in the shop. */
   seasonOnly?: boolean
+  /** price in 보석 (then `price` is ignored) */
+  gemPrice?: number
 }
 
 const c = (slot: string, key: string, name: string, price: number, effect: Record<string, unknown>, description = ''): ItemSeed => ({
@@ -134,3 +136,21 @@ ITEM_SEEDS.push(...SEASON_ITEMS.map((it, i) => ({
   id: it.id, category: 'COSMETIC' as const, slot: it.slot, name: it.name, price: 0, effect: it.effect,
   description: `시즌 패스 ${it.tier}단계 보상 (상점에서 팔지 않아요)`, sortOrder: 9000 + i, limited: true, seasonOnly: true,
 })))
+
+// 보석 상점 한정 꾸미기
+export const GEM_ITEMS: { id: string; slot: string; name: string; gemPrice: number; effect: Record<string, unknown> }[] = [
+  { id: 'cos_glasses_gem_visor', slot: 'glasses', name: '무지개 바이저', gemPrice: 25, effect: { shape: 'visor', color: 'rainbow' } },
+  { id: 'cos_hat_gem_halo', slot: 'hat', name: '천사 링', gemPrice: 30, effect: { shape: 'halo', color: '#ffe680' } },
+  { id: 'cos_back_gem_jetpack', slot: 'back', name: '황금 제트팩', gemPrice: 60, effect: { shape: 'jetpack', color: '#ffc21a', metal: true } },
+  { id: 'cos_hat_gem_crown', slot: 'hat', name: '무지개 왕관', gemPrice: 80, effect: { shape: 'crown', color: 'rainbow' } },
+]
+ITEM_SEEDS.push(...GEM_ITEMS.map((it, i) => ({
+  id: it.id, category: 'COSMETIC' as const, slot: it.slot, name: it.name, price: 0, gemPrice: it.gemPrice, effect: it.effect,
+  description: '보석 상점에서만 살 수 있어요.', sortOrder: 8000 + i, limited: true,
+})))
+
+/** 보석 → 코인 바꾸기 */
+export const GEM_EXCHANGE = [
+  { gems: 10, coins: 500 },
+  { gems: 50, coins: 2800 },
+] as const

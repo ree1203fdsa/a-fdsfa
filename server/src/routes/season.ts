@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { SEASON_ITEMS, SEASON_REWARDS, STARS_PER_TIER, currentSeason, tierOf } from '../../../shared/season.ts'
 import { prisma, type Tx } from '../db.ts'
 import { bad, parse } from '../http.ts'
-import { grant, notify } from '../services/economy.ts'
+import { changeGems, grant, notify } from '../services/economy.ts'
 import { z } from 'zod'
 
 export const seasonRouter = Router()
@@ -54,7 +54,7 @@ async function claimTiers(userId: number, tiers: number[]) {
     const claimed = parseClaimed(row?.claimed ?? '[]')
     const todo = tiers.filter((t) => t >= 1 && t <= tier && !claimed.includes(t))
     if (!row || todo.length === 0) throw bad('받을 수 있는 보상이 없어요.', 'NOTHING_TO_CLAIM')
-    let coins = 0, xp = 0
+    let coins = 0, xp = 0, gems = 0
     const levelUps: number[] = []
     const items: string[] = []
     for (const t of todo) {
@@ -63,6 +63,7 @@ async function claimTiers(userId: number, tiers: number[]) {
       coins += g.coins
       xp += g.xp
       levelUps.push(...g.levelUps)
+      if (r.gems) { await changeGems(tx, userId, r.gems); gems += r.gems }
       if (r.itemId) {
         const has = await tx.userItem.findUnique({ where: { userId_itemId: { userId, itemId: r.itemId } } })
         if (!has) await tx.userItem.create({ data: { userId, itemId: r.itemId } })
@@ -71,7 +72,7 @@ async function claimTiers(userId: number, tiers: number[]) {
       }
     }
     await tx.seasonPass.update({ where: { id: row.id }, data: { claimed: JSON.stringify([...claimed, ...todo].sort((a, b) => a - b)) } })
-    return { coins, xp, levelUps, items, tiers: todo }
+    return { coins, xp, gems, levelUps, items, tiers: todo }
   })
 }
 

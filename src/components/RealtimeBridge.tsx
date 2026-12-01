@@ -16,7 +16,7 @@ export function RealtimeBridge() {
       return
     }
     const s = getSocket()
-    const onWallet = (w: { coins: number }) => useAuth.getState().patch({ coins: w.coins })
+    const onWallet = (w: { coins: number; gems?: number }) => useAuth.getState().patch(w.gems === undefined ? { coins: w.coins } : { coins: w.coins, gems: w.gems })
     const onNotification = (n: { type: string; title: string; body: string }) => {
       if (n.type === 'LEVEL_UP') {
         sfx.levelUp()

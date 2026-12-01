@@ -1,3 +1,4 @@
+import { GEM_EXCHANGE } from '@shared/items'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -10,14 +11,14 @@ import { toast } from '@/stores/toast'
 
 interface ShopItem {
   id: string; category: 'TOOL' | 'COSMETIC' | 'PROFILE' | 'SLOT'; slot: string | null; name: string; description: string
-  price: number; effect: Record<string, unknown>; limited: boolean; stock: number | null; available: boolean; owned: boolean; equipped: boolean
+  price: number; gemPrice: number | null; effect: Record<string, unknown>; limited: boolean; stock: number | null; available: boolean; owned: boolean; equipped: boolean
 }
 interface ShopData {
   coins: number; level: number; slots: number; maxSlots: number; items: ShopItem[]
   papers: { id: string; name: string; unlockLevel: number; unlocked: boolean }[]
 }
 
-type Tab = 'tools' | 'papers' | 'character' | 'profile' | 'slots'
+type Tab = 'tools' | 'papers' | 'character' | 'profile' | 'slots' | 'gems'
 
 const TOOL_ICON: Record<string, string> = {
   tool_ballpoint: '🖊️', tool_eraser: '🧽', tool_pencil: '✏️', tool_marker: '🖍️', tool_highlighter: '🖌️', tool_brush: '🖌️',
@@ -76,7 +77,7 @@ export default function ShopPage() {
         title="상점"
         sub="SHOP"
         right={
-          <span className="panel cut-lg flex h-11 items-center gap-2 px-3 font-num text-lg font-bold">🪙 {coins.toLocaleString()}</span>
+          <span className="panel cut-lg flex h-11 items-center gap-3 px-3 font-num text-lg font-bold"><span>💎 {(user.gems ?? 0).toLocaleString()}</span><span>🪙 {coins.toLocaleString()}</span></span>
         }
       />
       <div className="mx-auto max-w-5xl space-y-4 p-4">
@@ -89,6 +90,7 @@ export default function ShopPage() {
             { value: 'character', label: '👕 캐릭터' },
             { value: 'profile', label: '🖼️ 프로필' },
             { value: 'slots', label: '🎒 보관함 확장' },
+            { value: 'gems', label: '💎 보석 상점' },
           ]}
         />
         {shop.isLoading ? (
@@ -112,11 +114,19 @@ export default function ShopPage() {
               ))}
             </div>
           </div>
+        ) : tab === 'gems' ? (
+          <GemTab
+            gems={user.gems ?? 0}
+            items={items.filter((i) => i.gemPrice)}
+            onBuy={setBuying}
+            onEquip={equip}
+            onExchanged={() => void Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['shop'] })])}
+          />
         ) : tab === 'slots' ? (
           <SlotsTab data={shop.data!} coins={coins} onBuy={setBuying} />
         ) : (
           <ItemGrid
-            items={items.filter((i) => (tab === 'tools' ? i.category === 'TOOL' : tab === 'character' ? i.category === 'COSMETIC' : i.category === 'PROFILE'))}
+            items={items.filter((i) => !i.gemPrice && (tab === 'tools' ? i.category === 'TOOL' : tab === 'character' ? i.category === 'COSMETIC' : i.category === 'PROFILE'))}
             grouped={tab !== 'tools'}
             coins={coins}
             onBuy={setBuying}
@@ -129,7 +139,7 @@ export default function ShopPage() {
       <Confirm
         open={buying !== null}
         title="구매할까요?"
-        confirmText={`🪙 ${buying?.price.toLocaleString()} 구매`}
+        confirmText={buying?.gemPrice ? `💎 ${buying.gemPrice} 구매` : `🪙 ${buying?.price.toLocaleString()} 구매`}
         loading={busy}
         message={buying && (
           <div className="space-y-2">
@@ -230,6 +240,62 @@ function SlotsTab({ data, coins, onBuy }: { data: ShopData; coins: number; onBuy
       ) : (
         <p className="text-dim">지금은 판매하지 않아요.</p>
       )}
+    </div>
+  )
+}
+
+/** 보석 상점: gem-only cosmetics and turning gems into coins. */
+function GemTab({ gems, items, onBuy, onEquip, onExchanged }: { gems: number; items: ShopItem[]; onBuy: (i: ShopItem) => void; onEquip: (i: ShopItem, on: boolean) => void; onExchanged: () => void }) {
+  const [busy, setBusy] = useState<number | null>(null)
+  async function exchange(pack: number) {
+    setBusy(pack)
+    try {
+      await api.post('/shop/exchange', { pack })
+      sfx.coin()
+      toast.coin(`🪙 +${GEM_EXCHANGE[pack].coins.toLocaleString()}코인으로 바꿨어요!`)
+      onExchanged()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="space-y-4">
+      <section className="panel cut-lg p-4">
+        <p className="font-display text-xl">💎 보석 {gems.toLocaleString()}개</p>
+        <p className="mt-1 text-sm text-dim">보석은 시즌 패스 10·20·30단계(20개씩), 보스 레이드 승리(5개), 7일 연속 출석(10개)으로 모아요.</p>
+      </section>
+      <section>
+        <h3 className="mb-2 font-display text-lg">✨ 보석 전용 꾸미기</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {items.map((item) => {
+            const short = gems < (item.gemPrice ?? 0)
+            return (
+              <div key={item.id} className={cx('panel cut-lg flex flex-col p-3', item.equipped && '!border-accent')}>
+                <div className="mb-2 grid h-20 place-items-center rounded-xl bg-gradient-to-br from-[#9fe9ff]/25 to-[#7b5cff]/25 text-4xl">{SLOT_ICON[item.slot ?? ''] ?? '🎁'}</div>
+                <p className="mb-2 flex-1 font-display leading-tight">{item.name}</p>
+                {item.owned ? (
+                  <Button size="sm" variant={item.equipped ? 'secondary' : 'ok'} className="w-full" onClick={() => onEquip(item, !item.equipped)}>{item.equipped ? '해제하기' : '장착하기'}</Button>
+                ) : (
+                  <Button size="sm" variant={short ? 'secondary' : 'primary'} disabled={short} className="w-full" onClick={() => onBuy(item)}>💎 {item.gemPrice}{short && <span className="text-[11px] opacity-80">· 부족</span>}</Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </section>
+      <section>
+        <h3 className="mb-2 font-display text-lg">🔁 보석 → 코인 바꾸기</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {GEM_EXCHANGE.map((p, i) => (
+            <div key={i} className="panel cut-lg flex flex-col items-center gap-2 p-4">
+              <p className="font-display text-xl">💎 {p.gems} → 🪙 {p.coins.toLocaleString()}</p>
+              <Button size="sm" className="w-full" disabled={gems < p.gems} loading={busy === i} onClick={() => exchange(i)}>바꾸기</Button>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
