@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cx, ScreenHeader } from '@/components/ui'
-import { OST, playMusic, stopMusic, type TrackName } from '@/lib/music'
+import { lyricsOf, musicPosition, OST, playMusic, stopMusic, type TrackName } from '@/lib/music'
 import { audio, sfx } from '@/lib/sound'
 import { useAuth } from '@/stores/auth'
 
@@ -10,8 +10,7 @@ const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 
 export default function OstPage() {
   const bgm = useAuth((s) => s.user?.settings.bgm ?? 60)
   const [playing, setPlaying] = useState<TrackName | null>(null)
-  const [startedAt, setStartedAt] = useState(0)
-  const [now, setNow] = useState(() => performance.now())
+  const [pos, setPos] = useState(0)
 
   // Even if background music is turned off in settings, pressing play here should be heard.
   const vol = bgm > 0 ? bgm / 100 : 0.6
@@ -22,7 +21,6 @@ export default function OstPage() {
     if (!a) return
     playMusic(a, id, vol)
     setPlaying(id)
-    setStartedAt(performance.now())
   }
   const stop = () => {
     sfx.click()
@@ -34,9 +32,8 @@ export default function OstPage() {
   useEffect(() => {
     const a = audio()
     if (a) {
-      playMusic(a, 'theme', bgm > 0 ? bgm / 100 : 0.6)
-      setPlaying('theme')
-      setStartedAt(performance.now())
+      playMusic(a, 'vocal', bgm > 0 ? bgm / 100 : 0.6)
+      setPlaying('vocal')
     }
     return () => stopMusic()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,12 +41,18 @@ export default function OstPage() {
 
   useEffect(() => {
     if (!playing) return
-    const t = setInterval(() => setNow(performance.now()), 250)
+    // follows the real playback position, so the lyrics stay in time with the singer
+    const t = setInterval(() => {
+      const p = musicPosition()
+      setPos(p.track === playing ? p.seconds : 0)
+    }, 100)
     return () => clearInterval(t)
   }, [playing])
 
   const current = OST.find((t) => t.id === playing)
-  const elapsed = current ? ((now - startedAt) / 1000) % current.seconds : 0
+  const elapsed = current ? Math.min(pos, current.seconds) : 0
+  const lyrics = playing ? lyricsOf(playing) : []
+  const li = lyrics.findLastIndex((l) => l.at <= elapsed + 0.05)
 
   return (
     <div className="bg-arena min-h-full pb-10">
@@ -72,7 +75,16 @@ export default function OstPage() {
           )}
         </section>
 
-        <p className="px-1 text-sm text-dim">네 곡 모두 같은 <b className="text-white">"컬러워즈 멜로디"</b>로 만들었어요. 화면마다 곡은 달라도 같은 노래처럼 들려요.</p>
+        {lyrics.length > 0 && (
+          <section className="panel cut-lg p-4 text-center">
+            <p className="mb-2 text-xs font-bold text-dim">🎤 가사</p>
+            <p className="text-sm text-white/40">{lyrics[li - 1]?.text ?? ' '}</p>
+            <p key={li} className="animate-fade-up font-display text-2xl text-[#ffd23f]">{li >= 0 ? lyrics[li].text : '♪ 곧 노래가 시작돼요'}</p>
+            <p className="text-sm text-white/55">{lyrics[li + 1]?.text ?? lyrics[0]?.text}</p>
+          </section>
+        )}
+
+        <p className="px-1 text-sm text-dim">모든 곡이 같은 <b className="text-white">"컬러워즈 멜로디"</b>로 만들었어요. 화면마다 곡은 달라도 같은 노래처럼 들려요.</p>
 
         <ul className="space-y-2">
           {OST.map((t, i) => (

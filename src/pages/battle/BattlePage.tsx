@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
 import { WEAPON_INFO } from '@shared/constants'
 import { mapForInit } from '@shared/maps'
+import { BattleIntro, GoSplash } from './BattleIntro'
 import { Button, Confirm, cx, Loading } from '@/components/ui'
 import { getSocket } from '@/lib/socket'
 import { useAuth } from '@/stores/auth'
@@ -289,14 +290,8 @@ function Hud({ init }: { init: BattleInit }) {
           <p className="text-sm" style={{ textShadow: '0 1px 2px #000' }}>팀원을 관전하는 중이에요</p>
         </div>
       )}
-      {!snap && (
-        <div className="absolute inset-0 grid place-items-center bg-[#0b0f24]/55">
-          <div className="text-center">
-            <p className="font-display text-6xl text-[#ffd23f]" style={outline}>{countdown ? '준비!' : '불러오는 중...'}</p>
-            <p className="mt-3 inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{mapForInit(init).emoji} {mapForInit(init).name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}</p>
-          </div>
-        </div>
-      )}
+      {!snap && <BattleIntro init={init} countdown={countdown} />}
+      <GoSplash started={Boolean(snap)} />
       <button className="pointer-events-auto absolute right-2 top-2 rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold shadow" onClick={() => (spectator ? stopWatching() : setLeave(true))}>나가기</button>
       <Confirm
         open={leave} danger title="전투에서 나갈까요?" confirmText="나가기"

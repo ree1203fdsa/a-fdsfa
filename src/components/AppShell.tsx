@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cx } from '@/components/ui'
 import { sfx } from '@/lib/sound'
 
@@ -12,10 +12,11 @@ const NAV = [
 ]
 
 export function AppShell() {
+  const { pathname } = useLocation()
   return (
     <div className="bg-arena flex min-h-full flex-col">
       <main className="flex-1 pb-20">
-        <Outlet />
+        <div key={pathname} className="animate-page-in"><Outlet /></div>
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-[#0b0d12]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-3xl">

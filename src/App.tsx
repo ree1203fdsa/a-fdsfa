@@ -7,6 +7,7 @@ import { BattleBridge } from '@/components/BattleBridge'
 import { RoomBridge } from '@/components/RoomBridge'
 import { SettingsApplier } from '@/components/SettingsApplier'
 import { SystemOverlays } from '@/components/SystemOverlays'
+import { PaintTaps, Tip } from '@/components/Polish'
 import { useAuth } from '@/stores/auth'
 import LoginPage from '@/pages/auth/LoginPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
@@ -34,13 +35,14 @@ function Offline() {
   )
 }
 
-function RequireAuth({ children }: { children: ReactNode }) {
+function RequireAuth({ children, fade = true }: { children: ReactNode; fade?: boolean }) {
   const { user, loaded, offline } = useAuth()
   const loc = useLocation()
   if (!loaded) return <FullLoading text="컬러워즈에 접속하는 중..." />
   if (offline) return <Offline />
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
-  return <Suspense fallback={<FullLoading />}>{children}</Suspense>
+  // a soft fade between screens (opacity only, so fixed bars and popups stay put)
+  return <Suspense fallback={<FullLoading />}>{fade ? <div key={loc.pathname} className="animate-page-in min-h-full">{children}</div> : children}</Suspense>
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
@@ -51,7 +53,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-const FullLoading = ({ text = '불러오는 중...' }: { text?: string }) => <div className="bg-arena min-h-full"><Loading text={text} /></div>
+const FullLoading = ({ text = '불러오는 중...' }: { text?: string }) => <div className="bg-arena flex min-h-full flex-col justify-center pb-16"><Loading text={text} /><Tip /></div>
 
 const WorkshopPage = lazy(() => import('@/pages/workshop/WorkshopPage'))
 const GlbViewer = lazy(() => import('@/pages/GlbViewer'))
@@ -114,7 +116,7 @@ export default function App() {
         <Route path="/support" element={<Suspense fallback={<FullLoading />}><SupportPage /></Suspense>} />
         <Route path="/viewer" element={<Suspense fallback={<FullLoading />}><GlbViewer /></Suspense>} />
         <Route path="/" element={<RequireAuth><MainPage /></RequireAuth>} />
-        <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route element={<RequireAuth fade={false}><AppShell /></RequireAuth>}>
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/missions" element={<MissionsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
@@ -165,6 +167,7 @@ export default function App() {
       <RoomBridge />
       <SettingsApplier />
       <SystemOverlays />
+      <PaintTaps />
       <Toasts />
     </>
   )

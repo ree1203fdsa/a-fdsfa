@@ -5,14 +5,14 @@
  * with a soft echo and a limiter on the master bus.
  */
 
-export type TrackName = 'theme' | 'lobby' | 'battle' | 'workshop'
+export type TrackName = 'vocal' | 'theme' | 'lobby' | 'battle' | 'workshop'
 
 // ───────────────────────── note helpers ─────────────────────────
 
 const NOTE: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 }
 const midiOf = (n: string) => {
   const m = /^([A-G]#?)(-?\d)$/.exec(n)
-  if (!m) throw new Error(`bad note ${n}`)
+  if (!m) { console.warn(`bad note ${n}`); return 60 }
   return NOTE[m[1]] + (Number(m[2]) + 1) * 12
 }
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12)
@@ -22,7 +22,12 @@ interface NoteEv { s: number; midi: number; len: number }
 /** "E5 - G5 . ..." → notes on a 16-step bar ("-" holds, "." rests). */
 function line(bar: string): NoteEv[] {
   const tok = bar.trim().split(/\s+/)
-  if (tok.length !== 16) throw new Error(`bar needs 16 steps: ${bar}`)
+  // a mistyped bar must never stop the game from loading: fix its length and warn
+  if (tok.length !== 16) {
+    console.warn(`bar needs 16 steps: ${bar}`)
+    tok.splice(16)
+    while (tok.length < 16) tok.push('.')
+  }
   const out: NoteEv[] = []
   tok.forEach((t, i) => {
     if (t === '-' || t === '.') return
@@ -33,6 +38,45 @@ function line(bar: string): NoteEv[] {
   return out
 }
 
+// ───────────────────────── singing voice ─────────────────────────
+//
+// A simple formant singer: a buzzy source shaped by three vowel filters.
+// Korean lyrics are split into jamo, so each syllable gets its vowel (with glides like ㅑ/ㅘ),
+// a consonant puff at the start (ㅅ hiss, ㅋ breath, ㄱ click, ㅁ hum...) and a nasal ending for ㄴ/ㅁ/ㅇ.
+
+type Vowel = 'a' | 'e' | 'i' | 'o' | 'u' | 'eo' | 'eu'
+const VOWELS: Record<Vowel, [number, number, number]> = {
+  a: [850, 1220, 2810], e: [560, 1900, 2600], i: [330, 2400, 3100], o: [480, 820, 2600],
+  u: [360, 780, 2450], eo: [620, 1060, 2650], eu: [390, 1450, 2550],
+}
+type Onset = 'none' | 'stop' | 'asp' | 'fric' | 'aff' | 'h' | 'nasal' | 'liquid'
+interface Syl { ch: string; vowel: Vowel; from?: Vowel; onset: Onset; nasalEnd: boolean }
+
+const MEDIAL: Vowel[] = ['a', 'e', 'a', 'e', 'eo', 'e', 'eo', 'e', 'o', 'a', 'e', 'e', 'o', 'u', 'eo', 'e', 'i', 'u', 'eu', 'i', 'i']
+const GLIDE: Record<number, Vowel> = { 2: 'i', 3: 'i', 6: 'i', 7: 'i', 12: 'i', 17: 'i', 9: 'o', 10: 'o', 11: 'o', 14: 'u', 15: 'u', 16: 'u', 19: 'eu' }
+const ONSET: Onset[] = ['stop', 'stop', 'nasal', 'stop', 'stop', 'liquid', 'nasal', 'stop', 'stop', 'fric', 'fric', 'none', 'aff', 'aff', 'aff', 'asp', 'asp', 'asp', 'h']
+
+function syllable(ch: string): Syl {
+  const code = ch.charCodeAt(0) - 0xac00
+  if (code < 0 || code > 11171) return { ch, vowel: 'a', onset: 'none', nasalEnd: false }
+  const ini = Math.floor(code / 588)
+  const med = Math.floor((code % 588) / 28)
+  const fin = code % 28
+  return { ch, vowel: MEDIAL[med], from: GLIDE[med], onset: ONSET[ini], nasalEnd: fin === 4 || fin === 16 || fin === 21 }
+}
+
+interface VoxEv { s: number; midi: number; len: number; syl: Syl }
+/** A sung bar: 16 steps of notes plus the lyric, one syllable per note. */
+function vox(notes: string, lyric: string): { evs: VoxEv[]; text: string } {
+  const evs = line(notes)
+  const syls = [...lyric.replace(/\s+/g, '')]
+  if (syls.length !== evs.length) console.warn(`lyric "${lyric}" has ${syls.length} syllables for ${evs.length} notes`)
+  while (syls.length < evs.length) syls.push('아')
+  // sung notes glide into the next one (legato), up to 3 steps
+  return { evs: evs.map((e, i) => ({ ...e, len: Math.max(e.len, Math.min((evs[i + 1]?.s ?? 16) - e.s, 3)), syl: syllable(syls[i]) })), text: lyric }
+}
+const REST = '. . . . . . . . . . . . . . . .'
+
 // ───────────────────────── songs ─────────────────────────
 //
 // The 컬러워즈 OST: four original songs that share one short signature motif
@@ -40,7 +84,8 @@ function line(bar: string): NoteEv[] {
 // Each song loops through sections: intro → verse with a build-up → hook chorus (twice) → breakdown.
 
 type Hook = 0 | 1 | 2 // 0 none, 1 soft bell, 2 full lead
-interface Section { hook: Hook; arp: boolean; drums: 0 | 1 | 2; chops: boolean; build: boolean; pump: boolean }
+type VoxPart = 'verse' | 'chorus' | 'chant'
+interface Section { hook: Hook; arp: boolean; drums: 0 | 1 | 2; chops: boolean; build: boolean; pump: boolean; vox?: VoxPart }
 const sec = (hook: Hook, arp: boolean, drums: 0 | 1 | 2, extra: Partial<Section> = {}): Section => ({ hook, arp, drums, chops: false, build: false, pump: false, ...extra })
 
 interface Song {
@@ -56,9 +101,68 @@ interface Song {
   leadType: OscillatorType
   leadOct: number
   sections: Section[]
+  /** Sung parts (the vocal OST): one lyric line per bar. */
+  vocals?: Partial<Record<VoxPart, { evs: VoxEv[]; text: string }[]>>
+  vocalOct?: number
 }
 
 const SONGS: Record<TrackName, Song> = {
+  // The sung OST: the main theme with lyrics. Verse → chorus (the 3-3-2 motif) twice → "컬러워즈!" chant.
+  vocal: {
+    title: '컬러워즈 (노래)', desc: '가사가 있는 컬러워즈 주제가', emoji: '🎤',
+    bpm: 126, swing: 0.04, style: 'pop',
+    chords: ['C4 E4 G4', 'B3 D4 G4', 'C4 E4 A4', 'C4 F4 A4', 'C4 E4 G4', 'B3 D4 G4', 'C4 F4 A4', 'B3 D4 G4'].map(chord),
+    roots: ['C2', 'G1', 'A1', 'F1', 'C2', 'G1', 'F1', 'G1'].map(midiOf),
+    hook: [
+      'C6 . . E6 . . C6 . G5 - . C6 . D6 . .',
+      'D6 . . G6 . . D6 . B5 - . D6 . E6 . .',
+      'E6 . . A6 . . E6 . C6 - . E6 . D6 . C6',
+      'C6 - - - A5 - - - C6 . D6 . F6 - - -',
+      'C6 . . E6 . . C6 . G5 - . C6 . D6 . .',
+      'D6 . . G6 . . D6 . B5 - . D6 . E6 . .',
+      'F6 . . E6 . . C6 . A5 - . C6 . F6 . E6',
+      'D6 - - - - - B5 - G5 - - - . . . .',
+    ].map(line),
+    leadType: 'square', leadOct: -12,
+    vocalOct: -12,
+    vocals: {
+      verse: [
+        vox('E5 . E5 . G5 . G5 . E5 . D5 - - - . .', '하얀 종이 위에'),
+        vox('D5 . D5 . G5 . G5 . B5 . A5 - - - . .', '선 하나를 그어'),
+        vox('C5 . C5 . E5 . E5 . A5 . G5 - - - . .', '작은 붓 끝에서'),
+        vox('A5 . G5 . F5 . E5 . F5 . G5 - - - . .', '무기가 태어나'),
+        vox('E5 . E5 . G5 . G5 . C6 . B5 - - - . .', '빨강 파랑 노랑'),
+        vox('B5 . A5 . G5 . A5 . B5 . D6 - - - . .', '모두 다 섞어서'),
+        vox('C6 . C6 . A5 . A5 . C6 . D6 - - - . .', '지금 이 순간에'),
+        vox('D6 - . D6 - . E6 - . F6 - - - - . .', '준비됐니'),
+      ],
+      chorus: [
+        vox('C6 . . E6 . . C6 . G5 - . C6 . D6 . .', '그려라 칠해라'),
+        vox('D6 . . G6 . . D6 . B5 - . D6 . E6 . .', '세상을 물들여'),
+        vox('E6 . . A6 . . E6 . C6 - . E6 . D6 . C6', '붓 하나로 싸워라'),
+        vox('C6 - - - A5 - - - C6 . D6 . F6 - - -', '컬러워즈 예'),
+        vox('C6 . . E6 . . C6 . G5 - . C6 . D6 . .', '그려라 칠해라'),
+        vox('D6 . . G6 . . D6 . B5 - . D6 . E6 . .', '끝까지 물들여'),
+        vox('F6 . . E6 . . C6 . A5 - . C6 . F6 . E6', '너와 나의 색깔로'),
+        vox('D6 - - - C6 - B5 - C6 - - - . . . .', '컬러워즈'),
+      ],
+      chant: [
+        vox(REST, ''), vox(REST, ''), vox(REST, ''),
+        vox('G5 . G5 . A5 . G5 . . . . . . . . .', '컬러워즈'),
+        vox(REST, ''), vox(REST, ''), vox(REST, ''),
+        vox('G5 . G5 . A5 . G5 . C6 - - - . . . .', '컬러워즈 예'),
+      ],
+    },
+    sections: [
+      sec(1, true, 0, { build: true }),
+      sec(0, true, 1, { build: true, vox: 'verse' }),
+      sec(0, false, 2, { pump: true, vox: 'chorus' }),
+      sec(0, true, 2, { pump: true, vox: 'chorus' }),
+      sec(1, true, 0, { build: true, vox: 'chant' }),
+      sec(0, true, 2, { pump: true, chops: true, vox: 'chorus' }),
+    ],
+  },
+
   // Main theme: big, bright and hummable — the motif in C major over C–G–Am–F.
   theme: {
     title: '컬러워즈 메인 테마', desc: '로그인 화면에 흐르는 컬러워즈의 대표곡', emoji: '🎨',
@@ -230,6 +334,17 @@ function playStep(song: Song, p: Player, s: number, bar: number, sc: Section, t:
 
   // vocal-like chops answering the hook
   if (sc.chops && (s === 3 || s === 6 || s === 10)) p.chop(t, s === 10 ? ch[0] + 24 : s === 6 ? ch[1] + 12 : ch[2] + 12, 0.12)
+
+  // the singer (an octave-lower double makes the chorus and the chant sound like a group)
+  const part = sc.vox ? song.vocals?.[sc.vox]?.[b] : undefined
+  if (part) {
+    for (const n of part.evs) {
+      if (n.s !== s) continue
+      const m = n.midi + (song.vocalOct ?? 0)
+      p.voice(t, m, n.len * p.step, n.syl, 0.2)
+      if (sc.vox !== 'verse') p.voice(t, m - 12, n.len * p.step, n.syl, 0.08)
+    }
+  }
 
   // the hook
   if (sc.hook) {
@@ -446,6 +561,77 @@ class Player {
       lfo.stop(t + hold + 0.15)
     }
   }
+  /** One sung syllable: consonant puff, then a vowel shaped by three formant filters, with scoop and vibrato. */
+  voice(t: number, midi: number, dur: number, syl: Syl, v: number) {
+    const ctx = this.ctx
+    const f0 = hz(midi)
+    switch (syl.onset) {
+      case 'fric': this.noiseHit(t, 0.07, 'highpass', 5200, v * 0.5); break
+      case 'aff': this.noiseHit(t, 0.045, 'highpass', 3600, v * 0.5); break
+      case 'asp': this.noiseHit(t, 0.045, 'bandpass', 2400, v * 0.45); break
+      case 'stop': this.noiseHit(t, 0.014, 'bandpass', 1800, v * 0.45); break
+      case 'h': this.noiseHit(t, 0.06, 'bandpass', 1500, v * 0.3); break
+    }
+    const vt = t + (({ fric: 0.05, aff: 0.03, asp: 0.03, h: 0.04, stop: 0.01 } as Partial<Record<Onset, number>>)[syl.onset] ?? 0.005)
+    const end = t + dur
+    const soft = syl.onset === 'nasal' || syl.onset === 'liquid'
+    const attack = soft ? 0.05 : 0.025
+    const hold = Math.max(vt + attack + 0.02, end - 0.05)
+    const stopAt = hold + 0.14
+
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, vt)
+    g.gain.exponentialRampToValueAtTime(v, vt + attack)
+    g.gain.setValueAtTime(v, hold)
+    g.gain.exponentialRampToValueAtTime(0.0001, hold + 0.09)
+    g.connect(this.out)
+    g.connect(this.echo)
+
+    const target = VOWELS[syl.vowel]
+    const from = syl.from ? VOWELS[syl.from] : soft ? ([280, target[1] * 0.8, target[2]] as const) : null
+    const src = ctx.createGain()
+    const breath = ctx.createGain()
+    breath.gain.value = 0.06
+    target.forEach((F, k) => {
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.Q.value = F / [80, 110, 150][k]
+      if (from) {
+        bp.frequency.setValueAtTime(from[k], vt)
+        bp.frequency.linearRampToValueAtTime(F, vt + 0.09)
+      } else bp.frequency.setValueAtTime(F, vt)
+      if (syl.nasalEnd && hold - 0.12 > vt + 0.1) {
+        bp.frequency.setValueAtTime(F, hold - 0.12)
+        bp.frequency.linearRampToValueAtTime(k === 0 ? 270 : F * 0.75, hold)
+      }
+      const amp = ctx.createGain()
+      amp.gain.value = [2.2, 1.5, 0.7][k]
+      src.connect(bp)
+      breath.connect(bp)
+      bp.connect(amp).connect(g)
+    })
+
+    const lfo = ctx.createOscillator()
+    const depth = ctx.createGain()
+    lfo.frequency.value = 5.3
+    depth.gain.setValueAtTime(0, vt)
+    if (dur > 0.28) depth.gain.linearRampToValueAtTime(f0 * 0.014, vt + Math.min(0.45, dur * 0.7))
+    lfo.connect(depth)
+    for (const det of [0, 8]) {
+      const o = this.osc('sawtooth', f0 * 0.965, vt, stopAt, src, det)
+      o.frequency.exponentialRampToValueAtTime(f0, vt + 0.07)
+      depth.connect(o.frequency)
+    }
+    lfo.start(vt)
+    lfo.stop(stopAt)
+
+    const n = ctx.createBufferSource()
+    n.buffer = this.noise
+    n.loop = true
+    n.connect(breath)
+    n.start(vt, Math.random() * 0.5)
+    n.stop(stopAt)
+  }
 }
 
 // ───────────────────────── scheduler ─────────────────────────
@@ -457,6 +643,7 @@ let pending: TrackName | null = null
 let switching = false
 let stepNo = 0
 let nextTime = 0
+let songStart = 0
 let level = 0.6
 
 function songFor(name: TrackName) {
@@ -485,6 +672,7 @@ function tick() {
         current = next
         stepNo = 0
         if (player) nextTime = player.ctx.currentTime + 0.05
+        songStart = nextTime
         fadeTo(level, 1.2)
       }, 550)
       return
@@ -516,6 +704,7 @@ export function playMusic(ctx: AudioContext, name: TrackName, volume: number) {
     current = name
     stepNo = 0
     nextTime = ctx.currentTime + 0.1
+    songStart = nextTime
     fadeTo(level, 1.5)
     timer = setInterval(tick, 25)
     return
@@ -567,3 +756,25 @@ export const OST: { id: TrackName; title: string; desc: string; emoji: string; s
   const bars = song.chords.length * song.sections.length
   return { id, title: song.title, desc: song.desc, emoji: song.emoji, seconds: Math.round((bars * 16 * 60) / song.bpm / 4) }
 })
+
+/** Which song is playing and how far into its loop (seconds), for lyrics and progress bars. */
+export function musicPosition(): { track: TrackName | null; seconds: number } {
+  if (!player || !current || switching) return { track: null, seconds: 0 }
+  const song = SONGS[current]
+  const loop = (song.chords.length * song.sections.length * 16 * 60) / song.bpm / 4
+  return { track: current, seconds: Math.max(0, player.ctx.currentTime - songStart) % loop }
+}
+
+/** Lyric lines of a sung song with the second each one starts (empty for instrumentals). */
+export function lyricsOf(id: TrackName): { at: number; text: string }[] {
+  const song = SONGS[id]
+  const barSec = (16 * 60) / song.bpm / 4
+  const out: { at: number; text: string }[] = []
+  song.sections.forEach((sc, k) => {
+    const lines = sc.vox ? song.vocals?.[sc.vox] : undefined
+    lines?.forEach((l, b) => {
+      if (l.text) out.push({ at: (k * song.chords.length + b) * barSec + (l.evs[0]?.s ?? 0) * (barSec / 16), text: l.text })
+    })
+  })
+  return out
+}

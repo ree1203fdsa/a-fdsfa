@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, cx } from '@/components/ui'
 import { VictoryEffect } from '@/components/VictoryEffect'
+import { CountUp, PaintConfetti } from '@/components/Polish'
 import { api } from '@/lib/api'
 import { sfx } from '@/lib/sound'
 import { useBattle } from '@/stores/battle'
@@ -40,6 +41,7 @@ export default function ResultPage() {
   return (
     <div className={cx('flex min-h-[100dvh] flex-col items-center gap-5 p-4 pt-10', outcome === 'WIN' ? 'bg-[radial-gradient(ellipse_at_top,#ffd23f55,transparent_60%),linear-gradient(#2a2f8f,#111540)]' : 'bg-arena')}>
       {outcome === 'WIN' && typeof victory === 'string' && <VictoryEffect effect={victory} />}
+      {outcome === 'WIN' && !watched && <PaintConfetti />}
       <div className="animate-pop-in text-center">
         <p className="text-7xl">{outcome === 'WIN' ? '🏆' : outcome === 'LOSS' ? '💧' : '🤝'}</p>
         <h1 className={cx('text-outline font-display text-6xl', outcome === 'WIN' ? 'text-accent-2' : outcome === 'LOSS' ? 'text-[#9fb6ff]' : 'text-white')}>{title}</h1>
@@ -48,19 +50,19 @@ export default function ResultPage() {
         </p>
       </div>
       <div className="flex items-center gap-4 font-num text-4xl font-bold">
-        <span className="text-red">{result.score.RED}</span><span className="text-xl text-dim">vs</span><span className="text-blue">{result.score.BLUE}</span>
+        <span className="animate-slide-l text-red" style={{ animationDelay: '0.15s' }}><CountUp to={result.score.RED} ms={700} delay={150} /></span><span className="text-xl text-dim">vs</span><span className="animate-slide-r text-blue" style={{ animationDelay: '0.15s' }}><CountUp to={result.score.BLUE} ms={700} delay={150} /></span>
       </div>
 
       {result.reward && (
-        <div className="panel cut-lg w-full max-w-md p-4 text-center">
+        <div className="animate-fade-up panel cut-lg w-full max-w-md p-4 text-center" style={{ animationDelay: '0.35s' }}>
           {result.reward.valid ? (
             <>
               <p className="mb-2 font-display text-lg">획득한 보상</p>
               <div className="flex justify-center gap-6 font-num text-2xl font-bold">
-                <span>🪙 +{result.reward.coins}</span>
-                <span>✨ +{result.reward.xp} XP</span>
+                <span>🪙 +<CountUp to={result.reward.coins} delay={500} /></span>
+                <span>✨ +<CountUp to={result.reward.xp} delay={650} /> XP</span>
               </div>
-              {result.reward.levelUps.length > 0 && <p className="mt-2 animate-pulse font-display text-xl text-accent-2">🎉 레벨 {result.reward.levelUps.at(-1)} 달성!</p>}
+              {result.reward.levelUps.length > 0 && <p className="animate-count mt-3 rounded-xl bg-gradient-to-r from-[#ff5fa2] via-[#ffd23f] to-[#3ddc84] px-3 py-2 font-display text-2xl text-[#141a3a]" style={{ animationDelay: '1.1s' }}>🎉 레벨 업! Lv. {result.reward.levelUps.at(-1)}</p>}
             </>
           ) : (
             <p className="text-sm text-dim">{init.players.find((x) => x.id === init.you)?.staff ? '🛡️ 관리자로 플레이한 판이라 보상과 기록이 남지 않아요.' : '전투에 충분히 참여하지 않았거나 중간에 나가서 보상이 없어요.'}</p>
@@ -72,8 +74,8 @@ export default function ResultPage() {
         <div className="grid grid-cols-[1fr_3rem_3rem_4rem] gap-1 bg-white/5 px-3 py-2 text-xs font-bold text-dim">
           <span>플레이어</span><span className="text-center">처치</span><span className="text-center">피해</span><span className="text-right">점수</span>
         </div>
-        {sorted.map((p) => (
-          <div key={p.id} className={cx('grid grid-cols-[1fr_3rem_3rem_4rem] items-center gap-1 px-3 py-2 text-sm', p.id === init.you && 'bg-accent/15')}>
+        {sorted.map((p, i) => (
+          <div key={p.id} className={cx('animate-fade-up grid grid-cols-[1fr_3rem_3rem_4rem] items-center gap-1 px-3 py-2 text-sm', p.id === init.you && 'bg-accent/15')} style={{ animationDelay: `${0.55 + i * 0.08}s` }}>
             <span className="flex items-center gap-1.5 truncate font-bold">
               <span className={cx('size-2.5 rounded-full', p.team === 'RED' ? 'bg-red' : 'bg-blue')} />{p.id === init.you ? '나' : p.name}
               {p.id === sorted[0]?.id && p.score > 0 && <span className="rounded-md bg-[#ffd23f] px-1.5 text-[10px] font-bold text-[#2a1a00]">👑 MVP</span>}

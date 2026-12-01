@@ -33,6 +33,12 @@
   --animate-float: float 3.5s ease-in-out infinite;
   --animate-sweep: sweep 2.8s ease-in-out infinite;
   --animate-pulse-big: pulse-big 1.6s ease-in-out infinite;
+  --animate-page-in: page-in 0.22s ease-out both;
+  --animate-splat: splat 0.65s ease-out forwards;
+  --animate-confetti: confetti 3s linear infinite;
+  --animate-count: count 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-slide-l: slide-l 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  --animate-slide-r: slide-r 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
 
 @keyframes pop-in {
@@ -55,6 +61,36 @@
 @keyframes sweep {
   0% { transform: translateX(-150%) skewX(-20deg); }
   55%, 100% { transform: translateX(350%) skewX(-20deg); }
+}
+@keyframes page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes splat {
+  0% { opacity: 0.95; transform: rotate(var(--rot, 0deg)) scale(0.2); }
+  35% { opacity: 0.9; transform: rotate(var(--rot, 0deg)) scale(1.1); }
+  100% { opacity: 0; transform: rotate(var(--rot, 0deg)) scale(1.25); }
+}
+@keyframes confetti {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(540deg); opacity: 0.7; }
+}
+@keyframes count {
+  0% { opacity: 0; transform: scale(2.4); }
+  40% { opacity: 1; transform: scale(0.9); }
+  70% { transform: scale(1.05); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes slide-l {
+  from { opacity: 0; transform: translateX(-60px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slide-r {
+  from { opacity: 0; transform: translateX(60px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-confetti, .animate-splat { display: none; }
 }
 @keyframes pulse-big {
   0%, 100% { transform: scale(1) rotate(-3deg); }
