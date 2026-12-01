@@ -15,12 +15,21 @@ import MainPage from '@/pages/MainPage'
 
 function Offline() {
   const refresh = useAuth((s) => s.refresh)
+  // Keeps trying on its own (and right away when the phone gets back online or the app is reopened).
+  useEffect(() => {
+    const again = () => void refresh()
+    const t = setInterval(again, 4000)
+    const onVisible = () => { if (document.visibilityState === 'visible') again() }
+    window.addEventListener('online', again)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(t); window.removeEventListener('online', again); document.removeEventListener('visibilitychange', onVisible) }
+  }, [refresh])
   return (
     <div className="bg-arena flex min-h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <span className="text-6xl">📡</span>
-      <p className="font-display text-2xl">게임 서버에 연결할 수 없어요</p>
-      <p className="text-dim">서버가 잠시 꺼져 있거나 인터넷 연결이 불안정해요. 잠시 후 다시 시도해 주세요.</p>
-      <Button onClick={() => { useAuth.setState({ loaded: false, offline: false }); void refresh() }}>다시 연결하기</Button>
+      <span className="animate-pulse text-6xl">📡</span>
+      <p className="font-display text-2xl">게임 서버에 다시 연결하는 중...</p>
+      <p className="text-dim">연결되면 바로 이어서 시작돼요. 기다리기만 하면 돼요.</p>
+      <Button onClick={() => void refresh()}>지금 다시 연결하기</Button>
     </div>
   )
 }
