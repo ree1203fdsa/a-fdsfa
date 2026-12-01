@@ -1,7 +1,6 @@
 import { useAuth } from '@/stores/auth'
 import { guestPrefs } from './guestPrefs'
-import { playMusic, setMusicVolume as setSynthVolume, stopMusic, type TrackName } from './music'
-import { playSongFile, setSongFileVolume, songFileKnown, songFileReady, stopSongFile } from './songFile'
+import { playMusic, setMusicVolume, stopMusic, type TrackName } from './music'
 
 let ctx: AudioContext | null = null
 
@@ -49,38 +48,18 @@ function bgmVolume() {
 }
 
 /** Starts or switches the background song (call after a user gesture). */
-let wanted: TrackName | null = null
-
 export function startBgm(track: TrackName = 'lobby') {
-  wanted = track
   const vol = bgmVolume()
-  if (vol <= 0) return stopBgm()
-  // the main theme uses the Suno song file when it has been added to the site
-  if (track === 'theme') {
-    const known = songFileKnown()
-    if (known === null) {
-      void songFileReady().then(() => { if (wanted === track) startBgm(track) })
-    } else if (known) {
-      stopMusic()
-      playSongFile(vol)
-      return
-    }
-  }
-  stopSongFile()
+  if (vol <= 0) return stopMusic()
   const a = audio()
   if (a) playMusic(a, track, vol)
 }
 
 export function stopBgm() {
-  wanted = null
   stopMusic()
-  stopSongFile()
 }
 
-export function setMusicVolume(volume: number) {
-  setSynthVolume(volume)
-  setSongFileVolume(volume)
-}
+export { setMusicVolume }
 
 let noiseBuf: AudioBuffer | null = null
 /** Filtered white-noise burst (whooshes, impacts, cymbals). */
