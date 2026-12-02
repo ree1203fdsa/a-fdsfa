@@ -1,3 +1,4 @@
+import { requireFeature } from '../services/config.ts'
 import { GEM_EXCHANGE } from '../../../shared/items.ts'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -43,6 +44,7 @@ shopRouter.get('/', async (req, res) => {
 })
 
 shopRouter.post('/buy', rateLimit('buy', 30, 60_000), async (req, res) => {
+  requireFeature('shop')
   const { itemId } = parse(z.object({ itemId: z.string().max(60) }), req.body)
   const userId = req.user!.id
   const result = await prisma.$transaction(async (tx) => {

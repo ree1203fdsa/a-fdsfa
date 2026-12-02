@@ -1,3 +1,5 @@
+import { live, FEATURE_OFF_MSG } from '../services/config.ts'
+import { queueSpot } from '../services/monitor.ts'
 import crypto from 'node:crypto'
 import type { Server, Socket } from 'socket.io'
 import type { BattlePlayerInfo } from '../../../shared/battle.ts'
@@ -288,6 +290,8 @@ export function setupRooms(io: Server, socket: Socket) {
     const r = myRoom()
     if (!r || r.hostId !== userId) return reply({ ok: false, error: '방장만 게임을 시작할 수 있어요.' })
     if (r.status !== 'WAITING') return reply({ ok: false, error: '이미 시작된 게임입니다.' })
+    if ((r.rule === 'raid' && live.features.raid === false) || (r.rule === 'paint' && live.features.paint === false)) return reply({ ok: false, error: FEATURE_OFF_MSG })
+    if (queueSpot(userId)) return reply({ ok: false, error: '지금 사람이 많아요. 잠시 후 다시 시작해 주세요.' })
     const others = r.members.filter((m) => m.userId !== userId)
     if (others.some((m) => !m.ready)) return reply({ ok: false, error: '모든 참가자가 준비해야 시작할 수 있어요.' })
     const red = teamCount(r, 'RED'), blue = teamCount(r, 'BLUE')

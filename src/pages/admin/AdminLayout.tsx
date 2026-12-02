@@ -17,8 +17,11 @@ const NAV: [string, string, string, string][] = [
   ['/admin', '📊', '대시보드', 'dashboard'],
   ['/admin/approvals', '✋', '승인함·등급표', 'dashboard'],
   ['/admin/stats', '📈', '통계', 'dashboard'],
+  ['/admin/analytics', '🧭', '분석(흐름·재방문·열지도)', 'dashboard'],
   ['/admin/live', '🔴', '실시간 운영실', 'dashboard'],
   ['/admin/members', '👤', '회원 카드·의심 계정', 'users.view'],
+  ['/admin/work', '📥', '처리함(여러 명·메시지·휴지통)', 'dashboard'],
+  ['/admin/staff', '👥', '운영진', 'dashboard'],
   ['/admin/users', '👥', '회원 관리', 'users.view'],
   ['/admin/weapons', '⚔️', '무기 관리', 'weapons.moderate'],
   ['/admin/drawings', '🖼️', '그림 관리', 'weapons.moderate'],
@@ -29,12 +32,14 @@ const NAV: [string, string, string, string][] = [
   ['/admin/contests', '🎖️', '무기 대회 관리', 'contests'],
   ['/admin/game', '🎮', '게임 관리', 'game'],
   ['/admin/balance', '⚖️', '밸런스·AI·시즌·주제', 'game'],
+  ['/admin/tuning', '🎛️', '조절판·시험 모드·시즌 마감', 'game'],
   ['/admin/ops', '🛠️', '운영 도구', 'notices'],
   ['/admin/reports', '🚨', '신고·문의 관리', 'reports'],
   ['/admin/mail', '📮', '우편 보내기', 'users.economy'],
   ['/admin/server', '🖥️', '서버 상태·기록', 'server'],
   ['/admin/sheets', '📗', '데이터 시트', 'server'],
   ['/admin/system', '🧰', '백업·일정·기록·보안', 'server'],
+  ['/admin/safety', '🎚️', '스위치·안전·오류', 'server'],
 ]
 
 export function AdminLayout() {

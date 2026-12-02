@@ -1,3 +1,4 @@
+import { live, FEATURE_OFF_MSG } from '../services/config.ts'
 import type { Server, Socket } from 'socket.io'
 import { filterChat } from '../../../shared/text.ts'
 import { adminPlay } from '../auth.ts'
@@ -33,6 +34,7 @@ export function setupLobby(io: Server, socket: Socket) {
     const now = Date.now()
     if (now - (lastSent.get(userId) ?? 0) < 1500) return reply({ ok: false, error: '너무 빨리 보내고 있어요. 잠시만요!' })
     if (isMuted(userId)) return reply({ ok: false, error: '운영진이 잠시 채팅을 막았어요.' })
+    if (live.features.chat === false) return reply({ ok: false, error: FEATURE_OFF_MSG })
     lastSent.set(userId, now)
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { nickname: true, level: true, role: true, settings: true } })
     if (!u) return reply({ ok: false })

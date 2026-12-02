@@ -1,3 +1,4 @@
+import { live } from './config.ts'
 import crypto from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { prisma, parseJson } from '../db.ts'
@@ -67,8 +68,34 @@ export const ADMIN_ACTIONS = {
   'log.undo': { name: '관리자 기록 되돌리기', group: '시스템', tier: 'super' },
   'perm.edit': { name: '권한·등급표 바꾸기', group: '시스템', tier: 'super' },
   'admin.2fa': { name: '관리자 2단계 로그인 설정', group: '시스템', tier: 'super' },
+  'feature.toggle': { name: '기능 스위치 켜고 끄기', group: '시스템', tier: 'approval' },
+  'amount.rules': { name: '금액 기준 승인 규칙', group: '시스템', tier: 'super' },
+  'alerts.edit': { name: '이상 상황 알림 기준', group: '시스템', tier: 'super' },
+  'ip.ban': { name: '접속 차단 목록', group: '시스템', tier: 'approval' },
+  'server.load': { name: '서버 부하 보호', group: '시스템', tier: 'approval' },
+  'config.import': { name: '설정 가져오기', group: '시스템', tier: 'super' },
+  'staff.temp': { name: '임시 운영자 지정', group: '운영진', tier: 'super' },
+  'staff.memo': { name: '운영진 메모판', group: '운영진', tier: 'free' },
+  'user.bulk': { name: '회원 여러 명 한 번에 처리', group: '회원', tier: 'approval' },
+  'message.send': { name: '1:1 운영 메시지', group: '회원', tier: 'free' },
+  'gifts.edit': { name: '기념일·복귀 자동 선물 설정', group: '회원', tier: 'approval' },
+  'reply.templates': { name: '답변 문구 모음', group: '소통', tier: 'free' },
+  'alert.schedule': { name: '공지·알림 예약', group: '소통', tier: 'free' },
+  'trash.restore': { name: '휴지통에서 되살리기', group: '시스템', tier: 'free' },
+  'ai.flag': { name: '그림 자동 검사 처리', group: '무기·상점', tier: 'free' },
+  'rewards.plus': { name: '확률·보상 조절판', group: '게임', tier: 'approval' },
+  'preview.edit': { name: '미리 보기(시험 모드) 설정', group: '게임', tier: 'free' },
+  'preview.apply': { name: '시험 설정을 모두에게 적용', group: '게임', tier: 'approval' },
+  'season.close': { name: '시즌 마감·랭킹 보상', group: '게임', tier: 'approval' },
+  'tools.edit': { name: '그림 도구·종이 관리', group: '무기·상점', tier: 'approval' },
 } as const satisfies Record<string, { name: string; group: string; tier: Tier }>
 export type ActionKey = keyof typeof ADMIN_ACTIONS
+
+/** How big an action is, for 금액 기준 승인. */
+const AMOUNT: Partial<Record<ActionKey, (b: Record<string, unknown>) => number>> = {
+  'user.coins': (b) => Math.abs(Number(b.amount) || 0),
+  'reward.bulk': (b) => (Number(b.coins) || 0) + (Number(b.gems) || 0) * 50,
+}
 
 /** The approve/undo actions and tier editing can never be moved away from the super admin. */
 const LOCKED: ActionKey[] = ['perm.edit', 'user.role', 'backup.restore', 'log.undo', 'admin.2fa']
@@ -132,6 +159,10 @@ export function gate(key: ActionKey) {
     const tier = tierOf(key)
     if (tier === 'super') return next(new HttpError(403, '최고 관리자(ree1203)만 할 수 있는 일이에요.', 'SUPER_ONLY'))
     if (tier === 'free') return next()
+    // 금액 기준 승인: small amounts don't need approval
+    const limit = live.thresholds[key]
+    const amount = AMOUNT[key]?.(req.body ?? {})
+    if (limit && amount !== undefined && amount <= limit) return next()
     const path = req.originalUrl.replace(/^\/api\/admin/, '')
     const body = JSON.stringify(req.body ?? {})
     const summary = `${ADMIN_ACTIONS[key].name} · ${req.method} ${path}${body !== '{}' ? ` · ${body.slice(0, 160)}` : ''}`

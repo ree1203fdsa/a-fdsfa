@@ -1,3 +1,4 @@
+import { adminLoginWatch, comebackGift } from './services/monitor.ts'
 import { live } from './services/config.ts'
 import { verifiedEmailFromToken } from './services/firebaseAuth.ts'
 import bcrypt from 'bcryptjs'
@@ -253,6 +254,7 @@ async function afterLogin(req: Request, userId: number, isNew: boolean) {
   const suspicious = !isNew && recent.length > 0 && !recent.some((h) => h.ip === ip || h.userAgent === ua)
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } })
   await prisma.loginHistory.create({ data: { userId, username: u.username, ip, userAgent: ua, success: true, suspicious } })
+  if (!isNew) void comebackGift(userId, u.lastLoginAt)
   await prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date(), failedLogins: 0, lockedUntil: null } })
   const rewards = await getRewards()
   await prisma.$transaction(async (tx) => {
@@ -427,6 +429,7 @@ adminAuthRouter.post('/login', rateLimit('admin-login', 10, 10 * 60_000), async 
   }
   await createSession(req, res, u!.id, 'ADMIN', false)
   await prisma.adminLog.create({ data: { adminId: u!.id, action: '운영자 로그인', detail: req.ip ?? '' } })
+  void adminLoginWatch(u!.id, req.ip ?? '')
   res.json({ admin: adminView(u!) })
 })
 

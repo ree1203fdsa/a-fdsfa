@@ -1,3 +1,4 @@
+import { isIpBanned } from '../services/monitor.ts'
 import type { Server } from 'socket.io'
 import { accountBlockReason, GAME_COOKIE, parseCookies, userFromToken, verifySocketToken } from '../auth.ts'
 import { prisma } from '../db.ts'
@@ -9,6 +10,8 @@ import { connected, disconnected, setStatus } from './presence.ts'
 
 export function setupRealtime(io: Server) {
   io.use(async (socket, next) => {
+    const fwd = String(socket.handshake.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
+    if (isIpBanned(fwd || socket.handshake.address)) return next(new Error('IP_BANNED'))
     // Same-origin sockets (local dev) carry the login cookie; Vercel-hosted pages send a signed ticket.
     const ticketUser = verifySocketToken(socket.handshake.auth?.token)
     const user = ticketUser

@@ -1,3 +1,4 @@
+import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { containsBanned, filterChat } from '../../../shared/text.ts'
@@ -14,6 +15,7 @@ const COLORS = ['#ff3b4e', '#ff9f1c', '#ffd23f', '#3ddc84', '#1fb5a8', '#2e86ff'
 const NAME_RE = /^[가-힣A-Za-z0-9 _]{2,12}$/
 
 export const guildsRouter = Router()
+guildsRouter.use((req, _res, next) => { if (req.method !== 'GET') requireFeature('guild'); next() })
 
 /** Sum of members' battle scores = guild score. */
 async function scores(guildIds: number[]) {

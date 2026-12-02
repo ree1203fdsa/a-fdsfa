@@ -1,3 +1,4 @@
+import { adminMoreRouter } from './adminMore.ts'
 import { adminPlusRouter } from './adminPlus.ts'
 import { gate, internalApproval } from '../services/approvals.ts'
 import { sheetsRouter } from './sheets.ts'
@@ -148,6 +149,7 @@ adminRouter.post('/users/:id/profile', requirePerm('users.suspend'), gate('user.
   if (body.resetAvatar) data.avatar = '{}'
   if (!Object.keys(data).length) throw bad('바꿀 내용이 없어요.')
   await prisma.user.update({ where: { id }, data })
+  if (data.nickname) await prisma.nicknameHistory.create({ data: { userId: id, oldName: u.nickname, newName: String(data.nickname), adminId: me(req).id } })
   if (data.nickname) await notify(prisma, id, 'SYSTEM', `운영진이 닉네임을 '${String(data.nickname)}'(으)로 바꿨어요.`, body.reason)
   await adminLog(prisma, me(req).id, '회원 정보 수정', 'USER', id, `${JSON.stringify(data)} ${body.reason}`)
   res.json({ ok: true })
@@ -488,6 +490,7 @@ adminRouter.post('/mail', requirePerm('users.economy'), gate('mail.send'), async
 // ── server status & logs ──
 adminRouter.use('/sheets', requirePerm('server'), sheetsRouter)
 adminRouter.use(adminPlusRouter)
+adminRouter.use(adminMoreRouter)
 
 adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
   let dbBytes = 0

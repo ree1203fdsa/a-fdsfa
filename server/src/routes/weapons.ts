@@ -1,3 +1,5 @@
+import { live } from '../services/config.ts'
+import { checkDrawing as aiCheckDrawing } from '../services/monitor.ts'
 import { todayTheme } from '../services/theme.ts'
 import { kstDateKey } from '../../../shared/progression.ts'
 import { THEME_REWARD, themeOf } from '../../../shared/dailyTheme.ts'
@@ -173,13 +175,16 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
     let themeCoins = 0
     if (body.theme) {
       const t = todayTheme()
-      const g = await grant(tx, user.id, 'theme:' + t.date, THEME_REWARD.createCoins, THEME_REWARD.createXp, `오늘의 주제 "${t.word}" 그리기`)
+      const g = await grant(tx, user.id, 'theme:' + t.date, live.rewardsPlus.themeCoins, THEME_REWARD.createXp, `오늘의 주제 "${t.word}" 그리기`)
       if (g.granted) {
         themeCoins = g.coins
         await notify(tx, user.id, 'REWARD', `${t.emoji} 오늘의 주제 완성!`, `"${t.word}"를 그려서 ${g.coins}코인을 받았어요. 오늘 이 무기로 싸우면 코인이 1.5배예요.`)
       }
     }
     return { w, discovered, tutorialCoins: tutorial?.granted ? tutorial.coins : 0, themeCoins }
+  }).then((r) => {
+    void aiCheckDrawing(r.w.id)
+    return r
   })
   res.json({ weapon: weaponView(result.w), discovered: result.discovered, tutorialCoins: result.tutorialCoins, themeCoins: result.themeCoins })
 })

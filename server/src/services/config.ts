@@ -1,3 +1,4 @@
+import { HttpError } from '../http.ts'
 import { DEFAULT_BATTLE, DEFAULT_REWARDS, type BattleConfig, type RewardConfig } from '../../../shared/progression.ts'
 import { prisma, parseJson } from '../db.ts'
 
@@ -55,6 +56,35 @@ export const live = {
   season: {} as Record<string, { coins?: number; xp?: number; gems?: number }>,
   schedule: { restartHour: null, maintenance: null } as ServerSchedule,
   admin2fa: false,
+  /** 기능 스위치 */
+  features: { raid: true, paint: true, practice: true, minigames: true, shop: true, coupons: true, mapMaker: true, guild: true, chat: true, replays: true } as Record<string, boolean>,
+  /** 금액 기준 승인: an approval-tier action at or under this amount runs right away (0 = always ask) */
+  thresholds: { 'user.coins': 1000, 'reward.bulk': 0 } as Record<string, number>,
+  /** 이상 상황 자동 알림 */
+  alerts: { reportsPerHour: 10, errorsPerHour: 20, coinsPerDay: 300000 },
+  replyTemplates: [] as { id: string; title: string; text: string }[],
+  scheduledAlerts: [] as { id: string; at: string; title: string; message: string; level: 'info' | 'warning' | 'danger'; sent: boolean }[],
+  /** 확률·보상 조절판 */
+  rewardsPlus: { attendance: [50, 60, 70, 80, 100, 120, 500], attendanceGems7: 10, minigamePerPoint: { stroop: 4, pop: 3, memory: 15 } as Record<string, number>, minigameMax: 100, minigameDaily: 3, themeCoins: 200, raidCoins: 300, raidGems: 5 },
+  /** 미리 보기: balance / AI used only in battles where every player is staff or tagged 테스터 */
+  preview: { on: false, balance: {} as Record<string, WeaponBalance>, ai: {} as Record<string, AiTuning> },
+  anniversary: { on: true, d100: { coins: 1000, gems: 10 }, y1: { coins: 5000, gems: 50 } },
+  comeback: { on: true, days: 30, coins: 1000, gems: 5 },
+  ipBans: [] as { ip: string; reason: string; until: string | null }[],
+  load: { maxBattles: 40 },
+  seasonClosed: [] as string[],
+}
+
+export const FEATURE_OFF_MSG = '지금은 잠시 쉬고 있는 기능이에요. 조금 뒤에 다시 와 주세요!'
+
+/** Clears cached config values (after importing settings). */
+export function clearConfigCache() {
+  cache.clear()
+}
+
+/** 기능 스위치 check: throws a friendly error when the feature is turned off. */
+export function requireFeature(key: string) {
+  if (live.features[key] === false) throw new HttpError(503, FEATURE_OFF_MSG, 'FEATURE_OFF')
 }
 type LiveKey = keyof typeof live
 

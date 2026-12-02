@@ -1,3 +1,5 @@
+import { live, FEATURE_OFF_MSG } from '../services/config.ts'
+import { queueSpot, tuningFor } from '../services/monitor.ts'
 import { kstDateKey } from '../../../shared/progression.ts'
 import type { Server, Socket } from 'socket.io'
 import { sanitizeInput, type BattleRule, type BattleInit, type BattlePlayerInfo, type BattleResult, type BattleWeaponInfo } from '../../../shared/battle.ts'
@@ -86,7 +88,9 @@ export async function launchBattle(io: Server, opts: {
   const cfg = await getBattle()
   const match = await prisma.match.create({ data: { mode: opts.mode, mapId: opts.mapId, aiDifficulty: opts.difficulty, roomId: opts.roomId } })
   const room = 'battle:' + match.id
+  const tuning = await tuningFor(opts.players)
   const battle = new Battle({
+    tuning,
     matchId: match.id, mode: opts.mode, mapId: opts.mapId, durationSec: opts.durationSec ?? cfg.durationSec, difficulty: opts.difficulty, players: opts.players, map: opts.map, rule: opts.rule,
     hooks: {
       think,
@@ -162,7 +166,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         themed = Boolean(wid && (await prisma.weapon.findFirst({ where: { id: wid, userId: p.userId, theme: kstDateKey() }, select: { id: true } })))
         if (themed) coins = Math.round(coins * THEME_REWARD.battleCoinMul)
         // 보스 레이드 win: a big bonus
-        if (battle.rule === 'raid' && outcome === 'WIN') { coins += 300; xp += 150 }
+        if (battle.rule === 'raid' && outcome === 'WIN') { coins += live.rewardsPlus.raidCoins; xp += 150 }
         xp = Math.round((rewards.participateXp + base[1]) * aiMul + (friendsInMatch ? rewards.friendPlayXp : 0))
       }
       const r = await prisma.$transaction(async (tx) => {
@@ -193,7 +197,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
-        if (battle.rule === 'raid' && outcome === 'WIN') await changeGems(tx, p.userId!, 5)
+        if (battle.rule === 'raid' && outcome === 'WIN' && live.rewardsPlus.raidGems) await changeGems(tx, p.userId!, live.rewardsPlus.raidGems)
         await addStars(tx, p.userId!, SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0))
         if (outcome === 'WIN') await progress(tx, p.userId!, 'WIN_GAMES', 1)
         if (battle.mode === 'AI') await progress(tx, p.userId!, 'AI_GAMES', 1)
@@ -244,6 +248,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     const reply = typeof ack === 'function' ? ack : () => {}
     try {
       if (userBattle.has(userId)) return reply({ ok: false, error: '이미 진행 중인 전투가 있어요.' })
+      if (live.features.practice === false) return reply({ ok: false, error: FEATURE_OFF_MSG })
       const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } })
       const players: BattlePlayerInfo[] = [
         { id: 'p' + userId, userId, name: u.nickname, level: u.level, team: 'RED', bot: false, staff: adminPlay(u), look: await playerLook(userId), avatar: await playerAvatar(userId), weapon: await playerWeapon(userId) },
@@ -263,6 +268,10 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     try {
       if (userBattle.has(userId)) return reply({ ok: false, error: '이미 진행 중인 전투가 있어요.' })
       const o = (raw ?? {}) as { difficulty?: string; mapId?: string; teamSize?: number; rule?: string }
+      if (o.rule === 'raid' && live.features.raid === false) return reply({ ok: false, error: FEATURE_OFF_MSG })
+      if (o.rule === 'paint' && live.features.paint === false) return reply({ ok: false, error: FEATURE_OFF_MSG })
+      const q = queueSpot(userId)
+      if (q) return reply({ ok: false, error: `지금 사람이 많아요. 대기 ${q}번째예요.`, queue: q } as { ok: boolean; error: string })
       const difficulty = (AI_DIFFICULTIES as readonly string[]).includes(o.difficulty ?? '') ? (o.difficulty as AiDifficulty) : 'normal'
       const cfg = await getBattle()
       const maps = cfg.enabledMaps.filter((m) => MAPS[m])

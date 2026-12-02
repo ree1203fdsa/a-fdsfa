@@ -1,3 +1,4 @@
+import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { MAP_THEMES, gridToMap, sanitizeGrid, countTiles } from '../../../shared/customMap.ts'
@@ -48,6 +49,7 @@ function check(b: z.infer<typeof body>) {
 }
 
 mapsRouter.post('/', async (req, res) => {
+  requireFeature('mapMaker')
   const b = parse(body, req.body)
   const grid = check(b)
   if ((await prisma.customMap.count({ where: { userId: req.user!.id } })) >= MAX_MAPS) throw bad(`맵은 ${MAX_MAPS}개까지 저장할 수 있어요. 안 쓰는 맵을 지워 주세요.`)

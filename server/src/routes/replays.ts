@@ -1,3 +1,4 @@
+import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { prisma } from '../db.ts'
 import { forbidden, idParam, notFound, parse } from '../http.ts'
@@ -24,6 +25,7 @@ replaysRouter.get('/', async (req, res) => {
 
 /** A replay: only for players of that battle (and staff). */
 replaysRouter.get('/:id', async (req, res) => {
+  requireFeature('replays')
   const id = parse(idParam, req.params.id)
   const played = await prisma.matchParticipant.findFirst({ where: { matchId: id, userId: req.user!.id }, select: { id: true } })
   if (!played && req.user!.role === 'USER') throw forbidden('내가 참여한 전투의 리플레이만 볼 수 있어요.')

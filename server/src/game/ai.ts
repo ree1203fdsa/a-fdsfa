@@ -1,4 +1,3 @@
-import { live } from '../services/config.ts'
 import { PLAYER_RADIUS, type BattleInput } from '../../../shared/battle.ts'
 import type { AiDifficulty } from '../../../shared/constants.ts'
 import { segmentBlocked } from '../../../shared/maps.ts'
@@ -46,7 +45,7 @@ export function think(battle: Battle, bot: Fighter) {
   if (bot.info.dummy) return
   const diff = battle.difficulty ?? 'normal'
   // AI 난이도 조절 (관리자 설정) on top of the built-in profile
-  const p = { ...PROFILES[diff], ...live.ai[diff] }
+  const p = { ...PROFILES[diff], ...battle.tuning.ai[diff] }
   const t = battle.time
   let m = memory.get(bot)
   if (!m) {

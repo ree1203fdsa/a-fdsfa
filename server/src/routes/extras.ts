@@ -1,3 +1,4 @@
+import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma, parseJson } from '../db.ts'
@@ -8,6 +9,7 @@ import { changeGems, grant, notify } from '../services/economy.ts'
 export const publicExtrasRouter = Router()
 
 publicExtrasRouter.post('/coupons/redeem', rateLimit('coupon', 10, 60_000), async (req, res) => {
+  requireFeature('coupons')
   const { code } = parse(z.object({ code: z.string().trim().min(1, '쿠폰 코드를 입력해 주세요.').max(30) }), req.body)
   const userId = req.user!.id
   const c = await prisma.coupon.findUnique({ where: { code: code.toUpperCase() } })

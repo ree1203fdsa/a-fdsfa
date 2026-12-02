@@ -79,6 +79,8 @@ export class Battle {
   ended = false
   rule: BattleRule = 'team'
   practice = false
+  /** 무기 밸런스·AI (the live settings, or the preview ones for test battles) */
+  tuning!: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> }
   private bossSlamAt = 6
   /** 색칠 땅따먹기 board: 0 empty, 1 RED, 2 BLUE */
   paint: Uint8Array
@@ -90,13 +92,14 @@ export class Battle {
   private timer: ReturnType<typeof setInterval> | null = null
   private hooks: BattleHooks
 
-  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef; rule?: BattleRule }) {
+  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef; rule?: BattleRule; tuning?: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> } }) {
     this.matchId = opts.matchId
     this.mode = opts.mode
     this.map = opts.map ?? MAPS[opts.mapId] ?? MAPS.arena
     this.durationSec = opts.durationSec
     this.difficulty = opts.difficulty
     this.hooks = opts.hooks
+    this.tuning = opts.tuning ?? { balance: live.balance, ai: live.ai as Record<string, Record<string, number>> }
     this.rule = opts.rule ?? 'team'
     this.paint = new Uint8Array(PAINT_GRID * PAINT_GRID)
     const spawnIdx = { RED: 0, BLUE: 0 }
@@ -107,7 +110,7 @@ export class Battle {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
       const prof = combatProfile(p.weapon.type, p.weapon.stats, specialBonus(toolsUsed(p.weapon.strokes)))
       // 무기 밸런스 (관리자 설정): damage / speed multipliers per weapon type
-      const bal = live.balance[p.weapon.type]
+      const bal = this.tuning.balance[p.weapon.type]
       if (bal) { prof.damage *= bal.damage ?? 1; prof.moveMul *= bal.speed ?? 1; prof.cooldown /= bal.speed ?? 1 }
       return {
         info: p, id: p.id, team: p.team, type: p.weapon.type, prof, special: specialOf(p.weapon.type),
@@ -552,7 +555,7 @@ export class Battle {
     if (from.info.boss) dmg *= 1.6
     let blocked = false
     if (this.time < to.shieldUntil) dmg *= 0.3
-    dmg /= live.balance[to.type]?.defense ?? 1
+    dmg /= this.tuning.balance[to.type]?.defense ?? 1
     if (to.input.block && to.prof.style === 'melee' && this.time >= to.stunUntil) {
       const [sx, sz] = src ?? [from.x, from.z]
       const ang = Math.atan2(-(sx - to.x), -(sz - to.z))

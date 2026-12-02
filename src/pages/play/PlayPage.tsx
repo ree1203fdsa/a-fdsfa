@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, WEAPON_INFO, type AiDifficulty } from '@shared/constants'
 import { MAPS, MAP_IDS } from '@shared/maps'
@@ -22,6 +22,9 @@ export default function PlayPage() {
   const myMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string; owner?: string }[]; public: { id: number; name: string; owner?: string }[] }>('/maps') })
   const [teamSize, setTeamSize] = useState<1 | 2>(2)
   const [rule, setRule] = useState<'team' | 'paint' | 'raid'>('team')
+  const [queue, setQueue] = useState<number | null>(null)
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(retry.current), [])
   const [starting, setStarting] = useState(false)
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
   const equipped = weapons.data?.weapons.find((w) => w.id === weapons.data?.equippedWeaponId)
@@ -43,14 +46,34 @@ export default function PlayPage() {
       setStarting(false)
       toast.error('서버 응답이 없어요. 잠시 후 다시 시도해 주세요.')
     }, 10_000)
-    s.emit('battle:start-ai', { difficulty, mapId, teamSize, rule }, (r: { ok: boolean; error?: string }) => {
+    s.emit('battle:start-ai', { difficulty, mapId, teamSize, rule }, (r: { ok: boolean; error?: string; queue?: number }) => {
       clearTimeout(timeout)
+      if (!r.ok && r.queue) {
+        // 서버 부하 보호: wait in line and try again by itself
+        setQueue(r.queue)
+        retry.current = setTimeout(start, 5000)
+        return
+      }
+      setQueue(null)
       if (!r.ok) {
         setStarting(false)
         toast.error(r.error ?? '전투를 시작하지 못했어요.')
       }
       // On success the server sends battle:init and the battle screen opens by itself.
     })
+  }
+
+  if (queue) {
+    return (
+      <div className="bg-arena grid min-h-[100dvh] place-items-center p-6 text-center">
+        <div className="panel cut-lg max-w-sm space-y-3 p-6">
+          <p className="animate-pulse text-6xl">⏳</p>
+          <p className="font-display text-2xl">지금 사람이 많아요</p>
+          <p className="text-dim">대기 <b className="text-white">{queue}번째</b>예요. 자리가 나면 저절로 시작돼요.</p>
+          <Button variant="secondary" onClick={() => { clearTimeout(retry.current); setQueue(null); setStarting(false) }}>그만 기다리기</Button>
+        </div>
+      </div>
+    )
   }
 
   return (

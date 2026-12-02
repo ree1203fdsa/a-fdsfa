@@ -28,6 +28,14 @@ export function parse<T>(schema: ZodType<T>, data: unknown): T {
 
 export const idParam = z.coerce.number().int().positive()
 
+/** 서버 오류 기록: the last 300 errors (for the admin center). */
+export const recentErrors: { at: string; where: string; message: string; stack: string }[] = []
+export function recordError(where: string, err: unknown) {
+  const e = err instanceof Error ? err : new Error(String(err))
+  recentErrors.push({ at: new Date().toISOString(), where, message: e.message.slice(0, 300), stack: (e.stack ?? '').split('\n').slice(1, 5).join('\n') })
+  if (recentErrors.length > 300) recentErrors.splice(0, recentErrors.length - 300)
+}
+
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message, code: err.code })
@@ -38,6 +46,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return
   }
   console.error('[error]', err)
+  recordError(_req.method + ' ' + _req.originalUrl, err)
   res.status(500).json({ error: '서버에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.', code: 'SERVER_ERROR' })
 }
 

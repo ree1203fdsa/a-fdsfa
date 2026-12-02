@@ -29,6 +29,8 @@ model User {
   equippedWeaponId Int?
   inventorySlots   Int       @default(5)
   role             String    @default("USER")
+  /// 임시 운영자: the role goes back to USER at this time
+  roleExpiresAt    DateTime?
   status           String    @default("ACTIVE")
   suspendedUntil   DateTime?
   statusReason     String?
@@ -149,6 +151,9 @@ model Weapon {
   special     String
   level       Int       @default(1)
   xp          Int       @default(0)
+  /// 그림 자동 검사: the local AI thinks this drawing may be inappropriate
+  flagged     Boolean   @default(false)
+  flagReason  String?
   /// 오늘의 그림 주제로 만든 무기라면 그날의 날짜 (KST "2026-12-01")
   theme       String?
   favorite    Boolean   @default(false)
@@ -789,4 +794,37 @@ model Tournament {
   rewardGems  Int      @default(10)
   winner      String?
   createdAt   DateTime @default(now())
+}
+
+/// 운영진 메모판
+model StaffMemo {
+  id        Int      @id @default(autoincrement())
+  adminId   Int
+  text      String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/// 1:1 운영 메시지 (a thread per player)
+model StaffMessage {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  adminId   Int?
+  fromUser  Boolean   @default(false)
+  text      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model NicknameHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  oldName   String
+  newName   String
+  adminId   Int?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

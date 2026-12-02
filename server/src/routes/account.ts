@@ -1,3 +1,4 @@
+import { live } from '../services/config.ts'
 import { addStars } from './season.ts'
 import { SEASON_STARS } from '../../../shared/season.ts'
 import { Router } from 'express'
@@ -39,14 +40,14 @@ attendanceRouter.post('/check', async (req, res) => {
     const yesterday = await tx.attendance.findUnique({ where: { userId_date: { userId, date: previousKstDateKey(today) } } })
     const streak = yesterday ? yesterday.streak + 1 : 1
     const cycleDay = ((streak - 1) % 7) + 1
-    const reward = ATTENDANCE_REWARDS[cycleDay - 1]
+    const reward = live.rewardsPlus.attendance[cycleDay - 1] ?? ATTENDANCE_REWARDS[cycleDay - 1]
     await tx.attendance.create({ data: { userId, date: today, streak, cycleDay, reward } })
     const g = await grant(tx, userId, 'attend:' + today, reward, 0, `${cycleDay}일차 출석 보상`)
     await progress(tx, userId, 'ATTEND', 1)
     await addStars(tx, userId, SEASON_STARS.ATTEND)
     if (cycleDay === 7) {
-      await changeGems(tx, userId, 10)
-      await notify(tx, userId, 'REWARD', '🎉 7일 연속 출석 달성!', `특별 보상 ${reward}코인과 보석 10개를 받았어요.`)
+      if (live.rewardsPlus.attendanceGems7) await changeGems(tx, userId, live.rewardsPlus.attendanceGems7)
+      await notify(tx, userId, 'REWARD', '🎉 7일 연속 출석 달성!', `특별 보상 ${reward}코인과 보석 ${live.rewardsPlus.attendanceGems7}개를 받았어요.`)
     }
     return { streak, cycleDay, reward: g.coins }
   })

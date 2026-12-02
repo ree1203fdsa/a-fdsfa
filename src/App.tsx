@@ -111,6 +111,14 @@ const AdminMembers = plus('AdminMembers')
 const AdminBalance = plus('AdminBalance')
 const AdminOps = plus('AdminOps')
 const AdminSystem = plus('AdminSystem')
+const plus2 = <K extends 'AdminSafety' | 'AdminStaff' | 'AdminWork' | 'AdminAnalytics' | 'AdminTuning'>(k: K) =>
+  lazy(() => import('@/pages/admin/AdminPlus2').then((m) => ({ default: m[k] as React.ComponentType<object> })))
+const AdminSafety = plus2('AdminSafety')
+const AdminStaff = plus2('AdminStaff')
+const AdminWork = plus2('AdminWork')
+const AdminAnalytics = plus2('AdminAnalytics')
+const AdminTuning = plus2('AdminTuning')
+const MessagesPage = lazy(() => import('@/pages/progress/MessagesPage'))
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
@@ -163,6 +171,7 @@ export default function App() {
         <Route path="/replays" element={<RequireAuth><ReplaysPage /></RequireAuth>} />
         <Route path="/minigames" element={<RequireAuth><MinigamesPage /></RequireAuth>} />
         <Route path="/coupon" element={<RequireAuth><CouponPage /></RequireAuth>} />
+        <Route path="/messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
         <Route path="/replay/:id" element={<RequireAuth><ReplayPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
@@ -188,6 +197,11 @@ export default function App() {
           <Route path="balance" element={<AdminBalance />} />
           <Route path="ops" element={<AdminOps />} />
           <Route path="system" element={<AdminSystem />} />
+          <Route path="safety" element={<AdminSafety />} />
+          <Route path="staff" element={<AdminStaff />} />
+          <Route path="work" element={<AdminWork />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
+          <Route path="tuning" element={<AdminTuning />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,3 +1,4 @@
+import { isIpBanned, startMonitor } from './services/monitor.ts'
 import './services/restoreOnBoot.ts'
 import cookieParser from 'cookie-parser'
 import express from 'express'
@@ -69,8 +70,11 @@ app.use('/api', loadUser, async (req, _res, next) => {
   if (p.startsWith('/admin') || p === '/auth/login' || p === '/auth/logout' || p.startsWith('/auth/email-reset') || p === '/status' || p === '/health') return next()
   const m = await getMaintenance()
   if (!m.on || (req.user && isStaff(req.user.role))) return next()
+  // 점검 중 테스터 입장: players tagged 테스터 may come in
+  if (req.user && (await prisma.userTag.findUnique({ where: { userId_tag: { userId: req.user.id, tag: '테스터' } } }))) return next()
   next(new HttpError(503, m.message, 'MAINTENANCE'))
 })
+app.use('/api', (req, _res, next) => (isIpBanned(req.ip) ? next(new HttpError(403, '이 접속 주소는 이용이 제한됐어요. 운영팀에 문의해 주세요.', 'IP_BANNED')) : next()))
 app.use('/api/support', supportRouter)
 app.use('/api/auth/email-reset', emailResetRouter)
 app.use('/api/auth', loadUser, authRouter)
@@ -109,6 +113,7 @@ void loadPermissions()
 void loadTiers()
 void loadLiveConfig().then(() => setExtraBanned(live.words))
 startOps()
+startMonitor()
 startPhoneSync()
 
 server.listen(PORT, () => {
