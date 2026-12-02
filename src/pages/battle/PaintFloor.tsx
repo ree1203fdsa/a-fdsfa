@@ -1,9 +1,11 @@
+import { useAuth } from '@/stores/auth'
 import { useEffect, useMemo } from 'react'
 import { DataTexture, LinearFilter, RGBAFormat } from 'three'
 import { PAINT_GRID } from '@shared/battle'
 import { useBattle } from '@/stores/battle'
 
-const COLORS: Record<string, [number, number, number, number]> = {
+const COLORS_CB: Record<string, [number, number, number, number]> = { '0': [0, 0, 0, 0], '1': [230, 159, 0, 205], '2': [0, 114, 178, 205] }
+const COLORS_STD: Record<string, [number, number, number, number]> = {
   '0': [0, 0, 0, 0],
   '1': [255, 60, 90, 205],
   '2': [40, 140, 255, 205],
@@ -20,8 +22,10 @@ export function PaintFloor({ half }: { half: number }) {
     return t
   }, [])
 
+  const cb = Boolean(useAuth((s) => s.user?.settings.colorblind))
   useEffect(() => {
     if (!paint) return
+    const COLORS = cb ? COLORS_CB : COLORS_STD
     const d = tex.image.data as Uint8Array
     for (let i = 0; i < PAINT_GRID * PAINT_GRID; i++) {
       // texture rows go bottom-up; grid row 0 is the -Z (far) edge
@@ -31,7 +35,7 @@ export function PaintFloor({ half }: { half: number }) {
       d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = c[3]
     }
     tex.needsUpdate = true
-  }, [paint, tex])
+  }, [paint, tex, cb])
 
   useEffect(() => () => tex.dispose(), [tex])
 

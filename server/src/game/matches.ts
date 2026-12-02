@@ -61,7 +61,7 @@ export async function playerWeapon(userId: number): Promise<BattleWeaponInfo> {
 
 export async function playerLook(userId: number) {
   const items = await prisma.userItem.findMany({ where: { userId, equipped: true, item: { category: 'COSMETIC' } }, include: { item: true } })
-  return items.map((i) => ({ slot: i.item.slot, effect: parseJson<Record<string, unknown>>(i.item.effect, {}) }))
+  return items.map((i) => ({ slot: i.item.slot, effect: { ...parseJson<Record<string, unknown>>(i.item.effect, {}), ...(i.dyeColor ? { color: i.dyeColor } : {}) } }))
 }
 
 export async function playerAvatar(userId: number) {

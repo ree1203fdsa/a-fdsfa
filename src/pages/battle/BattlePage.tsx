@@ -92,6 +92,8 @@ function BattleView({ init }: { init: BattleInit }) {
 }
 
 function Hud({ init }: { init: BattleInit }) {
+  const cb = Boolean(useAuth((s) => s.user?.settings.colorblind))
+  const mark = (t: string) => (cb ? (t === 'RED' ? '▲ ' : '● ') : '')
   const touchUi = isTouch()
   // narrow (portrait phone): the top row is only as wide as the scoreboard, so cards and buttons move below it
   const narrow = window.innerWidth < 640
@@ -184,12 +186,12 @@ function Hud({ init }: { init: BattleInit }) {
       {/* ── top scoreboard ── */}
       <div className="absolute inset-x-0 top-2 flex justify-center">
         <div className="flex items-stretch overflow-hidden rounded-2xl border-2 border-[#12131c] shadow-[0_4px_0_#12131c]">
-          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={outline}>{snap?.score.RED ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#ff6b7c] to-[#e0203a] px-3 font-display text-3xl" style={{ ...outline, ...(cb ? { background: '#e69f00' } : {}) }}>{cb && '▲'}{snap?.score.RED ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
           <div className={cx('flex flex-col items-center justify-center bg-[#141a3a] px-4 py-0.5', left <= 30 && 'animate-pulse')}>
             <span className={cx('font-num text-2xl font-bold leading-none', left <= 30 && 'text-[#ffd23f]')}>{mm}:{ss}</span>
             <span className="text-[10px] font-bold text-white/70">{mapForInit(init).emoji} {mapForInit(init).name}</span>
           </div>
-          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={outline}>{snap?.score.BLUE ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
+          <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={{ ...outline, ...(cb ? { background: '#0072b2' } : {}) }}>{cb && '●'}{snap?.score.BLUE ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
         </div>
       </div>
 
@@ -204,7 +206,7 @@ function Hud({ init }: { init: BattleInit }) {
                 {dead ? '💀' : WEAPON_INFO[p.weapon.type].emoji}
               </span>
               <div className="min-w-0 flex-1">
-                <p className={cx('truncate font-bold', touchUi ? 'text-[10px]' : 'text-xs')}>{p.staff && '🛡️'}{p.id === meId ? '나' : p.name}{spectator && p.id === init.you && ' 👀'}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
+                <p className={cx('truncate font-bold', touchUi ? 'text-[10px]' : 'text-xs')}>{mark(p.team)}{p.staff && '🛡️'}{p.id === meId ? '나' : p.name}{spectator && p.id === init.you && ' 👀'}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
                 <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/60">
                   <div className={cx('h-full rounded-full transition-[width]', p.team === 'RED' ? 'bg-gradient-to-r from-[#ff3b4e] to-[#ff8a96]' : 'bg-gradient-to-r from-[#2e86ff] to-[#8fd3ff]')} style={{ width: `${s?.hp ?? 100}%` }} />
                 </div>

@@ -24,6 +24,8 @@ const STATUS: Record<Status, [string, string]> = {
 }
 
 export default function FriendsPage() {
+  const dmq = useQuery({ queryKey: ['dm-threads'], queryFn: () => api.get<{ threads: { friendId: number; unread: number }[] }>('/dm'), refetchInterval: 20_000 })
+  const unread: Record<number, number> = Object.fromEntries((dmq.data?.threads ?? []).map((t) => [t.friendId, t.unread]))
   const nav = useNavigate()
   const qc = useQueryClient()
   const [tab, setTab] = useState<'list' | 'requests' | 'search' | 'blocked'>('list')
@@ -73,6 +75,7 @@ export default function FriendsPage() {
               <Row key={f.id} p={f} onOpen={() => nav(`/players/${f.id}`)}
                 sub={<span className="flex items-center gap-1.5"><span className={cx('size-2 rounded-full', STATUS[f.status][0])} />{STATUS[f.status][1]}</span>}
                 actions={<>
+                  <Button size="sm" variant="secondary" onClick={() => nav(`/dm/${f.id}`)}>💬{unread[f.id] ? <span className="ml-1 rounded-full bg-[#ff4d6d] px-1.5 text-[11px]">{unread[f.id]}</span> : null}</Button>
                   {f.status === 'playing' && <Button size="sm" variant="blue" onClick={() => watch(f)}>👀 관전</Button>}
                   {room && f.status !== 'offline' && <Button size="sm" onClick={() => invite(f)}>초대</Button>}
                   <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: 'remove', p: f })}>삭제</Button>

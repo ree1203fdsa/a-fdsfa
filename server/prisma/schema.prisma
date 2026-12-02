@@ -219,6 +219,8 @@ model UserItem {
   itemId     String
   quantity   Int      @default(1)
   equipped   Boolean  @default(false)
+  /// 꾸미기 염색: the colour the player dyed it
+  dyeColor   String?
   acquiredAt DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   item       Item     @relation(fields: [itemId], references: [id])
@@ -864,4 +866,17 @@ model WeaponLike {
 
   @@unique([weaponId, userId])
   @@index([createdAt])
+}
+
+/// 친구 1:1 채팅
+model DirectMessage {
+  id        Int       @id @default(autoincrement())
+  fromId    Int
+  toId      Int
+  text      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([fromId, toId])
+  @@index([toId, readAt])
 }

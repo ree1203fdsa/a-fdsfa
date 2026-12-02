@@ -35,6 +35,7 @@ export interface Settings {
   notifications?: boolean
   mobileButtonScale?: number
   mobileLayout?: 'right' | 'left'
+  colorblind?: boolean
   autoRun?: boolean
   keys?: Record<string, string>
   showOnline?: boolean

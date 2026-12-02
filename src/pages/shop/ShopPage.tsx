@@ -11,7 +11,7 @@ import { toast } from '@/stores/toast'
 
 interface ShopItem {
   id: string; category: 'TOOL' | 'COSMETIC' | 'PROFILE' | 'SLOT'; slot: string | null; name: string; description: string
-  price: number; gemPrice: number | null; effect: Record<string, unknown>; limited: boolean; stock: number | null; available: boolean; owned: boolean; equipped: boolean
+  price: number; gemPrice: number | null; dyeColor?: string | null; effect: Record<string, unknown>; limited: boolean; stock: number | null; available: boolean; owned: boolean; equipped: boolean
 }
 interface ShopData {
   discount?: number
@@ -207,9 +207,12 @@ function ItemGrid({ items, grouped, coins, onBuy, onEquip, onOpenWorkshop }: {
                     item.category === 'TOOL' ? (
                       <Button size="sm" variant="ok" className="w-full" onClick={onOpenWorkshop}>✓ 보유 중 · 쓰러 가기</Button>
                     ) : (
-                      <Button size="sm" variant={item.equipped ? 'secondary' : 'ok'} className="w-full" onClick={() => onEquip(item, !item.equipped)}>
-                        {item.equipped ? '해제하기' : '장착하기'}
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant={item.equipped ? 'secondary' : 'ok'} className="flex-1" onClick={() => onEquip(item, !item.equipped)}>
+                          {item.equipped ? '해제하기' : '장착하기'}
+                        </Button>
+                        {item.category === 'COSMETIC' && typeof item.effect.color === 'string' && <DyeButton item={item} />}
+                      </div>
                     )
                   ) : item.price === 0 ? (
                     <Button size="sm" variant="secondary" disabled className="w-full">기본 지급</Button>
@@ -299,5 +302,29 @@ function GemTab({ gems, items, onBuy, onEquip, onExchanged }: { gems: number; it
         </div>
       </section>
     </div>
+  )
+}
+
+/** 꾸미기 염색: pick any colour for an owned cosmetic (100 coins). */
+function DyeButton({ item }: { item: ShopItem }) {
+  const qc = useQueryClient()
+  const refresh = useAuth((st) => st.refresh)
+  async function dye(color: string | null) {
+    try {
+      await api.post('/shop/dye', { itemId: item.id, color })
+      sfx.coin()
+      toast.success(color ? `${item.name} 염색 완료! (🪙100)` : `${item.name} 원래 색으로 돌렸어요`)
+      await Promise.all([qc.invalidateQueries({ queryKey: ['shop'] }), qc.invalidateQueries({ queryKey: ['owned'] }), refresh()])
+    } catch (e) { toast.error(errorMessage(e)) }
+  }
+  const color = typeof item.effect.color === 'string' && item.effect.color.startsWith('#') ? item.effect.color : '#ff4d6d'
+  return (
+    <span className="flex gap-1">
+      <label title="염색하기 (🪙100)" className="grid size-8 cursor-pointer place-items-center rounded-lg bg-white/10 text-sm">
+        🎨
+        <input type="color" defaultValue={color} className="sr-only" onBlur={(e) => { const c = e.target.value; if (c.toLowerCase() !== color.toLowerCase() && confirm(`이 색으로 염색할까요? (🪙100)`)) void dye(c) }} />
+      </label>
+      {item.dyeColor && <button title="원래 색으로" onClick={() => void dye(null)} className="grid size-8 place-items-center rounded-lg bg-white/10 text-xs">↺</button>}
+    </span>
   )
 }

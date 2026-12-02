@@ -1,3 +1,4 @@
+import { useAuth } from '@/stores/auth'
 import { Html, Sparkles } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
@@ -13,7 +14,9 @@ import { PaintFloor } from './PaintFloor'
 import { buildWeapon } from '@/three/weaponMesh'
 import type { CameraState } from './useBattleInput'
 
-const TEAM_COLOR = { RED: '#ff3048', BLUE: '#1e90ff' } as const
+/** 색약 모드 uses orange/blue (Okabe-Ito) instead of red/blue. */
+export const teamColors = (cb: boolean) => (cb ? { RED: '#e69f00', BLUE: '#0072b2' } : { RED: '#ff3048', BLUE: '#1e90ff' })
+const TEAM_COLOR = new Proxy({} as Record<'RED' | 'BLUE', string>, { get: (_t, k: string) => teamColors(Boolean(useAuth.getState().user?.settings.colorblind))[k as 'RED' | 'BLUE'] })
 
 function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
   const group = useRef<Group>(null)

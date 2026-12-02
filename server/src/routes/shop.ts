@@ -35,7 +35,7 @@ shopRouter.get('/', async (req, res) => {
       .filter((i) => i.onSale || ownedMap.has(i.id))
       .map((i) => ({
         id: i.id, category: i.category, slot: i.slot, name: i.name, description: i.description, price: discounted(i.price, discount), basePrice: i.price,
-        effect: parseJson(i.effect, {}), limited: i.limited, stock: i.stock, gemPrice: i.gemPrice,
+        effect: { ...parseJson<Record<string, unknown>>(i.effect, {}), ...(ownedMap.get(i.id)?.dyeColor ? { color: ownedMap.get(i.id)!.dyeColor } : {}) }, dyeColor: ownedMap.get(i.id)?.dyeColor ?? null, limited: i.limited, stock: i.stock, gemPrice: i.gemPrice,
         available: i.onSale && (!i.saleEndAt || i.saleEndAt > now) && (i.stock === null || i.stock > 0),
         owned: isOwned(i.id, i.category), equipped: ownedMap.get(i.id)?.equipped ?? false,
       })),
@@ -137,3 +137,18 @@ export async function shopDiscount() {
   return Math.max(0, ...ev.map((e) => e.shopDiscount))
 }
 const discounted = (price: number, pct: number) => (pct > 0 ? Math.ceil((price * (100 - pct)) / 100) : price)
+
+/** 꾸미기 염색: recolour an owned cosmetic (100 coins; null = back to the original colour, free). */
+export const DYE_PRICE = 100
+shopRouter.post('/dye', rateLimit('dye', 20, 60_000), async (req, res) => {
+  const { itemId, color } = parse(z.object({ itemId: z.string().max(60), color: z.string().regex(/^#[0-9a-fA-F]{6}$/, '색을 골라 주세요.').nullable() }), req.body)
+  const userId = req.user!.id
+  await prisma.$transaction(async (tx) => {
+    const owned = await tx.userItem.findUnique({ where: { userId_itemId: { userId, itemId } }, include: { item: true } })
+    if (!owned || owned.quantity < 1 || owned.item.category !== 'COSMETIC') throw bad('가지고 있는 꾸미기 아이템만 염색할 수 있어요.')
+    if (!('color' in parseJson<Record<string, unknown>>(owned.item.effect, {}))) throw bad('이 아이템은 색을 바꿀 수 없어요.')
+    if (color) await changeCoins(tx, userId, -DYE_PRICE, `염색: ${owned.item.name}`, 'dye', itemId)
+    await tx.userItem.update({ where: { id: owned.id }, data: { dyeColor: color } })
+  })
+  res.json({ ok: true })
+})

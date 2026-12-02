@@ -147,7 +147,7 @@ const settingsSchema = z.object({
   bgm: z.number().min(0).max(100), sfx: z.number().min(0).max(100), quality: z.enum(['low', 'medium', 'high']),
   sensitivity: z.number().min(0.2).max(3), language: z.enum(['ko', 'en']), brightness: z.number().min(60).max(140),
   notifications: z.boolean(), mobileButtonScale: z.number().min(0.7).max(1.5), mobileLayout: z.enum(['right', 'left']),
-  autoRun: z.boolean(), keys: z.record(z.string().max(20), z.string().max(20)), showOnline: z.boolean(), allowInvites: z.enum(['all', 'friends', 'none']),
+  autoRun: z.boolean(), colorblind: z.boolean(), keys: z.record(z.string().max(20), z.string().max(20)), showOnline: z.boolean(), allowInvites: z.enum(['all', 'friends', 'none']),
 }).partial()
 
 meRouter.put('/settings', async (req, res) => {
