@@ -1,3 +1,5 @@
+import { RankPanel } from './RankPanel'
+import { featureOff, useFeatures } from '@/components/PlayerExtras'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -16,13 +18,14 @@ const DIFF_DESC: Record<AiDifficulty, string> = {
 
 export default function PlayPage() {
   const nav = useNavigate()
-  const [mode, setMode] = useState<'pick' | 'ai'>('pick')
+  const [mode, setMode] = useState<'pick' | 'ai' | 'rank'>('pick')
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal')
   const [mapId, setMapId] = useState('random')
   const myMaps = useQuery({ queryKey: ['maps'], queryFn: () => api.get<{ mine: { id: number; name: string; owner?: string }[]; public: { id: number; name: string; owner?: string }[] }>('/maps') })
   const [teamSize, setTeamSize] = useState<1 | 2>(2)
   const [rule, setRule] = useState<'team' | 'paint' | 'raid'>('team')
   const [queue, setQueue] = useState<number | null>(null)
+  const features = useFeatures()
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(retry.current), [])
   const [starting, setStarting] = useState(false)
@@ -78,9 +81,9 @@ export default function PlayPage() {
 
   return (
     <div className="bg-arena min-h-[100dvh]">
-      <ScreenHeader title="플레이" sub="SELECT MODE" onBack={mode === 'ai' ? () => setMode('pick') : undefined} />
+      <ScreenHeader title="플레이" sub="SELECT MODE" onBack={mode !== 'pick' ? () => setMode('pick') : undefined} />
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        {mode === 'pick' ? (
+        {mode === 'rank' ? <RankPanel /> : mode === 'pick' ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <button onClick={() => nav('/play/friends')} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#ff6b7c] to-[#c81e3a] p-6 text-left">
               <span className="text-6xl">👫</span>
@@ -88,17 +91,22 @@ export default function PlayPage() {
               <span className="text-sm font-bold">방을 만들고 6자리 코드로 친구를 불러요. 최대 4명, 2대2 팀전!</span>
               <Pill className="bg-white/25 text-white">최대 4명</Pill>
             </button>
+            {!featureOff(features, 'ranked') && <button onClick={() => setMode('rank')} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#c77dff] to-[#5b1fd6] p-6 text-left sm:col-span-2">
+              <span className="text-6xl">🏆</span>
+              <span className="text-outline font-display text-3xl">랭크전</span>
+              <span className="text-sm font-bold">비슷한 실력의 사람과 자동으로 1대1! 이기면 티어가 올라가요. 브론즈 → 실버 → 골드 → 다이아 → 마스터</span>
+            </button>}
             <button onClick={() => setMode('ai')} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#5cb6ff] to-[#1a5fd6] p-6 text-left">
               <span className="text-6xl">🤖</span>
               <span className="text-outline font-display text-3xl">AI와 플레이</span>
               <span className="text-sm font-bold">혼자서 AI와 대결해요. 쉬움부터 전설까지 5단계!</span>
               <Pill className="bg-white/25 text-white">1명 + AI</Pill>
             </button>
-            <button onClick={practice} disabled={starting} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#ffd23f] to-[#f08a00] p-6 text-left text-[#2a1a00] sm:col-span-2">
+            {!featureOff(features, 'practice') && <button onClick={practice} disabled={starting} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#ffd23f] to-[#f08a00] p-6 text-left text-[#2a1a00] sm:col-span-2">
               <span className="text-6xl">🎯</span>
               <span className="font-display text-3xl">연습장</span>
               <span className="text-sm font-bold">움직이지 않는 허수아비로 내 무기의 피해량을 시험해요. 기록과 보상은 없어요.</span>
-            </button>
+            </button>}
           </div>
         ) : (
           <>
@@ -157,7 +165,7 @@ export default function PlayPage() {
             <section className="panel cut-lg space-y-2 p-4">
               <h3 className="font-display text-lg">🎮 게임 방식</h3>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                {([['team', '⚔️ 팀 대전', '상대 팀을 모두 쓰러뜨리면 승리'], ['paint', '🖌️ 색칠 땅따먹기', '바닥을 더 넓게 칠한 팀이 승리'], ['raid', '👹 보스 레이드', '거대한 물감 괴물을 쓰러뜨리면 승리 (보상 많음)']] as const).map(([v, l, d]) => (
+                {([['team', '⚔️ 팀 대전', '상대 팀을 모두 쓰러뜨리면 승리'], ['paint', '🖌️ 색칠 땅따먹기', '바닥을 더 넓게 칠한 팀이 승리'], ['raid', '👹 보스 레이드', '거대한 물감 괴물을 쓰러뜨리면 승리 (보상 많음)']] as const).filter(([v]) => !featureOff(features, v)).map(([v, l, d]) => (
                   <button key={v} onClick={() => setRule(v)} className={cx('rounded-xl border-2 px-2 py-2 text-left', rule === v ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/5')}>
                     <span className="block text-sm font-bold">{l}</span>
                     <span className="block text-xs text-dim">{d}</span>

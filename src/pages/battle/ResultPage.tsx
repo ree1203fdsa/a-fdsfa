@@ -1,3 +1,4 @@
+import { TierBadge } from '@/pages/play/RankPanel'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -76,6 +77,7 @@ export default function ResultPage() {
                 <span>✨ +<CountUp to={result.reward.xp} delay={650} /> XP</span>
                 {Boolean(result.reward.stars) && <span>⭐ +<CountUp to={result.reward.stars ?? 0} delay={800} ms={500} /></span>}
               </div>
+              {result.reward.rank && <p className="mt-2 font-display text-lg"><TierBadge rp={result.reward.rank.after} /> <span className={result.reward.rank.delta >= 0 ? 'text-ok' : 'text-[#ff9aa6]'}>{result.reward.rank.delta >= 0 ? '+' : ''}{result.reward.rank.delta} RP</span> <span className="text-sm text-dim">({result.reward.rank.after} RP)</span></p>}
               {result.reward.themed && <p className="mt-2 text-sm font-bold text-[#ffd23f]">🎨 오늘의 주제 무기 보너스! 코인 1.5배 + ⭐1</p>}
               {result.reward.levelUps.length > 0 && <p className="animate-count mt-3 rounded-xl bg-gradient-to-r from-[#ff5fa2] via-[#ffd23f] to-[#3ddc84] px-3 py-2 font-display text-2xl text-[#141a3a]" style={{ animationDelay: '1.1s' }}>🎉 레벨 업! Lv. {result.reward.levelUps.at(-1)}</p>}
             </>

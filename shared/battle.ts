@@ -69,6 +69,8 @@ export interface BattleInit {
   rule?: BattleRule
   /** 연습장: no rewards, no records, dummies to hit */
   practice?: boolean
+  /** 랭크전 */
+  ranked?: boolean
   matchId: number
   mode: 'AI' | 'FRIEND'
   mapId: string
@@ -158,7 +160,7 @@ export interface BattleResult {
   durationSec: number
   players: BattleResultPlayer[]
   /** Filled per receiving player. */
-  reward?: { coins: number; xp: number; levelUps: number[]; valid: boolean; result: 'WIN' | 'LOSS' | 'DRAW'; stars?: number; themed?: boolean }
+  reward?: { coins: number; xp: number; levelUps: number[]; valid: boolean; result: 'WIN' | 'LOSS' | 'DRAW'; stars?: number; themed?: boolean; rank?: { before: number; after: number; delta: number } }
 }
 
 export function sanitizeInput(raw: unknown): BattleInput | null {

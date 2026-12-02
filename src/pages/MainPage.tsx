@@ -1,3 +1,4 @@
+import { featureOff, useFeatures } from '@/components/PlayerExtras'
 import { lookFromAvatar } from '@/three/Character'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -442,6 +443,9 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
     ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
     ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['🎁', '쿠폰 입력', '/coupon'], ['📨', '운영팀 메시지', '/messages'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
   ]
+  const features = useFeatures()
+  const FEATURE_OF: Record<string, string> = { '/minigames': 'minigames', '/maps': 'mapMaker', '/replays': 'replays', '/coupon': 'coupons', '/guild': 'guild', '/shop': 'shop' }
+  const shown = items.filter(([, , to]) => !featureOff(features, FEATURE_OF[to] ?? ''))
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" onClick={onClose}>
@@ -451,7 +455,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
           <IconButton label="닫기" onClick={onClose}>✕</IconButton>
         </div>
         <nav className="flex flex-col gap-1">
-          {items.map(([icon, label, to]) => (
+          {shown.map(([icon, label, to]) => (
             <MenuLink key={to} icon={icon} onClick={() => { onClose(); nav(to) }}>{label}</MenuLink>
           ))}
         </nav>

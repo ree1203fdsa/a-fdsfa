@@ -21,6 +21,9 @@ model User {
   level            Int       @default(1)
   xp               Int       @default(0)
   coins            Int       @default(0)
+  /// 랭크전 점수 (RP)
+  rankPoints       Int       @default(0)
+  rankGames        Int       @default(0)
   /// 보석: second currency for premium items
   gems             Int       @default(0)
   avatar           String    @default("{}")

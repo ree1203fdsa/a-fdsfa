@@ -1,3 +1,5 @@
+import { rankDelta, tierOfRp } from '../../../shared/rank.ts'
+import { joinRank, leaveRank } from './ranked.ts'
 import { live, FEATURE_OFF_MSG } from '../services/config.ts'
 import { queueSpot, tuningFor } from '../services/monitor.ts'
 import { kstDateKey } from '../../../shared/progression.ts'
@@ -83,7 +85,7 @@ export function bossInfo(difficulty: AiDifficulty | null): BattlePlayerInfo {
 }
 
 export async function launchBattle(io: Server, opts: {
-  mode: 'AI' | 'FRIEND'; mapId: string; difficulty: AiDifficulty | null; roomId?: number; players: BattlePlayerInfo[]; onDone?: () => void; map?: MapDef; rule?: BattleRule; practice?: boolean; durationSec?: number
+  mode: 'AI' | 'FRIEND'; mapId: string; difficulty: AiDifficulty | null; roomId?: number; players: BattlePlayerInfo[]; onDone?: () => void; map?: MapDef; rule?: BattleRule; practice?: boolean; durationSec?: number; ranked?: 'pvp' | 'bot'
 }) {
   const cfg = await getBattle()
   const match = await prisma.match.create({ data: { mode: opts.mode, mapId: opts.mapId, aiDifficulty: opts.difficulty, roomId: opts.roomId } })
@@ -103,6 +105,7 @@ export async function launchBattle(io: Server, opts: {
   })
   battle.damageScale = cfg.damageScale ?? 1
   battle.practice = Boolean(opts.practice)
+  battle.ranked = opts.ranked ?? null
   battle.hpScale = cfg.hpScale ?? 1
   battles.set(match.id, battle)
   startRecording(match.id, { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: opts.durationSec ?? cfg.durationSec, difficulty: opts.difficulty, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}), ...(opts.rule && opts.rule !== 'team' ? { rule: opts.rule } : {}) })
@@ -115,7 +118,7 @@ export async function launchBattle(io: Server, opts: {
   for (const s of sockets) if (opts.players.some((p) => p.userId === s.data.userId)) s.join(room)
   for (const p of opts.players) {
     if (!p.userId) continue
-    const init: BattleInit = { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: cfg.durationSec, difficulty: opts.difficulty, you: p.id, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}), ...(opts.rule && opts.rule !== 'team' ? { rule: opts.rule } : {}), ...(opts.practice ? { practice: true, durationSec: opts.durationSec ?? cfg.durationSec } : {}) }
+    const init: BattleInit = { matchId: match.id, mode: opts.mode, mapId: battle.map.id, durationSec: cfg.durationSec, difficulty: opts.difficulty, you: p.id, players: opts.players, ...(opts.map ? { customMap: opts.map } : {}), ...(opts.rule && opts.rule !== 'team' ? { rule: opts.rule } : {}), ...(opts.practice ? { practice: true, durationSec: opts.durationSec ?? cfg.durationSec } : {}), ...(opts.ranked ? { ranked: true } : {}) }
     io.to('user:' + p.userId).emit('battle:init', init)
   }
   const ready = new Set<number>()
@@ -154,6 +157,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
     const valid = Boolean(p.userId) && !battle.practice && !f.info.staff && result.reason !== 'abandon' && f.connected && result.durationSec >= 15 && f.inputs >= result.durationSec * 3 && f.lastActiveAt > 0
     let coins = 0, xp = 0, levelUps: number[] = []
     let themed = false
+    let rank: { before: number; after: number; delta: number } | undefined
     if (p.userId) {
       const friendsInMatch = battle.mode === 'FRIEND' && humanIds.length > 1
         ? await prisma.friendship.count({ where: { status: 'ACCEPTED', OR: humanIds.filter((h) => h !== p.userId).flatMap((o) => [{ requesterId: p.userId!, addresseeId: o }, { requesterId: o, addresseeId: p.userId! }]) } })
@@ -197,6 +201,14 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
+        if (battle.ranked && p.userId) {
+          const u0 = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { rankPoints: true } })
+          const d = rankDelta(outcome, u0.rankPoints, battle.ranked === 'bot')
+          const after = Math.max(0, u0.rankPoints + d)
+          await tx.user.update({ where: { id: p.userId }, data: { rankPoints: after, rankGames: { increment: 1 } } })
+          rank = { before: u0.rankPoints, after, delta: after - u0.rankPoints }
+          if (tierOfRp(after).id !== tierOfRp(u0.rankPoints).id) await notify(tx, p.userId, 'REWARD', after > u0.rankPoints ? `🏆 ${tierOfRp(after).name} 티어 달성!` : `${tierOfRp(after).name} 티어로 내려갔어요`, after > u0.rankPoints ? '축하해요! 더 높은 곳으로!' : '다시 올라가 봐요!')
+        }
         if (battle.rule === 'raid' && outcome === 'WIN' && live.rewardsPlus.raidGems) await changeGems(tx, p.userId!, live.rewardsPlus.raidGems)
         await addStars(tx, p.userId!, SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0))
         if (outcome === 'WIN') await progress(tx, p.userId!, 'WIN_GAMES', 1)
@@ -213,7 +225,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
       levelUps = r.levelUps
       userBattle.delete(p.userId)
       if (battle.mode === 'AI') setStatus(p.userId, 'online')
-      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0) : 0, themed } } satisfies BattleResult)
+      io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0) : 0, themed, rank } } satisfies BattleResult)
       if (!valid && result.reason !== 'abandon' && !f.info.staff && !battle.practice) {
         await notify(prisma, p.userId, 'REWARD', '전투 보상을 받지 못했어요', '전투에 거의 참여하지 않았거나 연결이 끊겨서 보상이 지급되지 않았어요.')
       }
@@ -242,6 +254,18 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       b.setConnected(current.fighterId, true)
     }
   }
+
+  // 랭크전 matchmaking
+  socket.on('rank:join', async (_raw: unknown, ack?: (r: { ok: boolean; error?: string; rp?: number }) => void) => {
+    const reply = typeof ack === 'function' ? ack : () => {}
+    if (live.features.ranked === false) return reply({ ok: false, error: FEATURE_OFF_MSG })
+    if (userBattle.has(userId)) return reply({ ok: false, error: '이미 진행 중인 전투가 있어요.' })
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { rankPoints: true } })
+    joinRank(io, userId, u?.rankPoints ?? 0)
+    reply({ ok: true, rp: u?.rankPoints ?? 0 })
+  })
+  socket.on('rank:leave', () => leaveRank(userId))
+  socket.on('disconnect', () => leaveRank(userId))
 
   // 연습장: me vs three target dummies, 10 minutes, nothing recorded
   socket.on('battle:start-practice', async (_raw: unknown, ack?: (r: { ok: boolean; error?: string }) => void) => {
@@ -314,7 +338,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     if (typeof ack !== 'function') return
     if (!cur || !b || b.ended) return ack(null)
     socket.join('battle:' + b.matchId)
-    ack({ matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule !== 'team' ? { rule: b.rule } : {}), ...(b.practice ? { practice: true, durationSec: b.durationSec } : {}) } satisfies BattleInit)
+    ack({ matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule !== 'team' ? { rule: b.rule } : {}), ...(b.practice ? { practice: true, durationSec: b.durationSec } : {}), ...(b.ranked ? { ranked: true } : {}) } satisfies BattleInit)
   })
 
   socket.on('battle:input', (raw: unknown) => {
@@ -337,7 +361,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       const b = cur && battles.get(cur.matchId)
       if (!cur || !b || b.ended) return reply({ ok: false, error: '친구가 지금 전투 중이 아니에요.' })
       socket.join(['battle:' + b.matchId, 'watch:' + b.matchId])
-      reply({ ok: true, init: { matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), spectator: true, ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule !== 'team' ? { rule: b.rule } : {}), ...(b.practice ? { practice: true, durationSec: b.durationSec } : {}) } })
+      reply({ ok: true, init: { matchId: b.matchId, mode: b.mode, mapId: b.map.id, durationSec: b.durationSec, difficulty: b.difficulty, you: cur.fighterId, players: b.fighters.map((f) => f.info), spectator: true, ...(b.map.id.startsWith('custom:') ? { customMap: b.map } : {}), ...(b.rule !== 'team' ? { rule: b.rule } : {}), ...(b.practice ? { practice: true, durationSec: b.durationSec } : {}), ...(b.ranked ? { ranked: true } : {}) } })
     } catch {
       reply({ ok: false, error: '관전을 시작하지 못했어요.' })
     }

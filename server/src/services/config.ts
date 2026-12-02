@@ -57,7 +57,7 @@ export const live = {
   schedule: { restartHour: null, maintenance: null } as ServerSchedule,
   admin2fa: false,
   /** 기능 스위치 */
-  features: { raid: true, paint: true, practice: true, minigames: true, shop: true, coupons: true, mapMaker: true, guild: true, chat: true, replays: true } as Record<string, boolean>,
+  features: { ranked: true, raid: true, paint: true, practice: true, minigames: true, shop: true, coupons: true, mapMaker: true, guild: true, chat: true, replays: true } as Record<string, boolean>,
   /** 금액 기준 승인: an approval-tier action at or under this amount runs right away (0 = always ask) */
   thresholds: { 'user.coins': 1000, 'reward.bulk': 0 } as Record<string, number>,
   /** 이상 상황 자동 알림 */

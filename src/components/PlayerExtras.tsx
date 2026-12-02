@@ -98,3 +98,10 @@ export default function CouponPage() {
     </div>
   )
 }
+
+/** 기능 스위치: which features the admins have turned off (from the home data). */
+export function useFeatures(): Record<string, boolean> {
+  const q = useQuery({ queryKey: ['features'], queryFn: () => api.get<{ features?: Record<string, boolean> }>('/home').then((h) => h.features ?? {}), staleTime: 60_000 })
+  return q.data ?? {}
+}
+export const featureOff = (f: Record<string, boolean>, key: string) => f[key] === false
