@@ -35,6 +35,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     if (res.status >= 500 || res.status === 0) throw new ApiError(res.status, '서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요.', 'SERVER_DOWN')
   }
+  if (res.status === 202 && (data as { pending?: boolean } | null)?.pending) {
+    const msg = (data as { message?: string }).message ?? '승인 요청을 보냈어요.'
+    window.dispatchEvent(new CustomEvent('cw:pending', { detail: msg }))
+    throw new ApiError(202, msg, 'PENDING_APPROVAL')
+  }
   if (!res.ok) {
     const d = (data ?? {}) as { error?: string; code?: string }
     if (res.status === 401 && d.code === 'UNAUTHORIZED') window.dispatchEvent(new Event('cw:unauthorized'))
@@ -52,4 +57,4 @@ export const api = {
   del: <T>(path: string) => request<T>('DELETE', path),
 }
 
-export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : '알 수 없는 오류가 생겼어요.')
+export const errorMessage = (e: unknown) => (e instanceof ApiError && e.code === 'PENDING_APPROVAL' ? '' : e instanceof Error ? e.message : '알 수 없는 오류가 생겼어요.')

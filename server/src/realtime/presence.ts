@@ -51,3 +51,8 @@ export function setStatus(userId: number, s: Exclude<Presence, 'offline'>) {
 export function onlineCount() {
   return sockets.size
 }
+
+/** 실시간 운영실: who is online right now. */
+export function onlineUsers() {
+  return [...sockets.keys()].map((id) => ({ id, status: status.get(id) ?? 'online' }))
+}

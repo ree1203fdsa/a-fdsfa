@@ -1,3 +1,5 @@
+import { adminPlusRouter } from './adminPlus.ts'
+import { gate, internalApproval } from '../services/approvals.ts'
 import { sheetsRouter } from './sheets.ts'
 import { backupStatus } from '../services/firebaseBackup.ts'
 import type { Role } from '../../../shared/constants.ts'
@@ -28,6 +30,7 @@ const me = (req: Request) => req.admin!
 const page = (q: unknown) => parse(z.object({ page: z.coerce.number().int().min(1).default(1), q: z.string().max(40).optional() }).passthrough(), q)
 const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
 
+adminRouter.use(internalApproval)
 adminRouter.use(requirePerm('dashboard'))
 
 adminRouter.get('/me', (req, res) => res.json({ admin: adminView(me(req)) }))
@@ -94,7 +97,7 @@ async function target(req: Request, id: number) {
   return u
 }
 
-adminRouter.post('/users/:id/suspend', requirePerm('users.suspend'), async (req, res) => {
+adminRouter.post('/users/:id/suspend', requirePerm('users.suspend'), gate('user.suspend'), async (req, res) => {
   const u = await target(req, parse(idParam, req.params.id))
   const { days, reason } = parse(z.object({ days: z.number().int().min(1).max(365), reason: z.string().trim().min(2, '사유를 적어 주세요.').max(200) }), req.body)
   if (!hasPermission(me(req).role, 'users.ban') && days > 7) throw forbidden('모더레이터·운영자는 최대 7일까지 정지할 수 있어요.')
@@ -107,7 +110,7 @@ adminRouter.post('/users/:id/suspend', requirePerm('users.suspend'), async (req,
   res.json({ ok: true })
 })
 
-adminRouter.post('/users/:id/ban', requirePerm('users.ban'), async (req, res) => {
+adminRouter.post('/users/:id/ban', requirePerm('users.ban'), gate('user.ban'), async (req, res) => {
   const u = await target(req, parse(idParam, req.params.id))
   const { reason } = parse(z.object({ reason: z.string().trim().min(2, '사유를 적어 주세요.').max(200) }), req.body)
   await prisma.$transaction([
@@ -118,7 +121,7 @@ adminRouter.post('/users/:id/ban', requirePerm('users.ban'), async (req, res) =>
   res.json({ ok: true })
 })
 
-adminRouter.post('/users/:id/restore', requirePerm('users.suspend'), async (req, res) => {
+adminRouter.post('/users/:id/restore', requirePerm('users.suspend'), gate('user.suspend'), async (req, res) => {
   const u = await target(req, parse(idParam, req.params.id))
   if (u.status === 'BANNED' && !hasPermission(me(req).role, 'users.ban')) throw forbidden('영구 차단 해제는 관리자 이상만 할 수 있어요.')
   await prisma.user.update({ where: { id: u.id }, data: { status: 'ACTIVE', suspendedUntil: null, statusReason: null } })
@@ -127,7 +130,7 @@ adminRouter.post('/users/:id/restore', requirePerm('users.suspend'), async (req,
 })
 
 // 회원 정보 수정: nickname, inventory size, reset the character look
-adminRouter.post('/users/:id/profile', requirePerm('users.suspend'), async (req, res) => {
+adminRouter.post('/users/:id/profile', requirePerm('users.suspend'), gate('user.profile'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const body = parse(z.object({ nickname: z.string().trim().optional(), inventorySlots: z.number().int().min(1).max(200).optional(), resetAvatar: z.boolean().optional(), reason: z.string().max(200).default('') }), req.body)
   const u = await prisma.user.findFirst({ where: { id, deletedAt: null } })
@@ -150,7 +153,7 @@ adminRouter.post('/users/:id/profile', requirePerm('users.suspend'), async (req,
   res.json({ ok: true })
 })
 
-adminRouter.post('/users/:id/coins', requirePerm('users.economy'), async (req, res) => {
+adminRouter.post('/users/:id/coins', requirePerm('users.economy'), gate('user.coins'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const u = await prisma.user.findUnique({ where: { id } })
   if (!u) throw notFound('회원을 찾을 수 없어요.')
@@ -159,11 +162,11 @@ adminRouter.post('/users/:id/coins', requirePerm('users.economy'), async (req, r
     await changeCoins(tx, id, amount, `운영 ${amount > 0 ? '지급' : '회수'}: ${reason}`, 'admin', me(req).id)
     if (amount > 0) await notify(tx, id, 'REWARD', `운영팀이 ${amount}코인을 보냈어요`, reason)
   })
-  await adminLog(prisma, me(req).id, `코인 ${amount > 0 ? '지급' : '회수'} ${amount}`, 'USER', id, reason)
+  await adminLog(prisma, me(req).id, `코인 ${amount > 0 ? '지급' : '회수'} ${amount}`, 'USER', id, reason, { method: 'POST', path: `/users/${id}/coins`, body: { amount: -amount, reason: `되돌리기: ${reason}` } })
   res.json({ ok: true })
 })
 
-adminRouter.post('/users/:id/xp', requirePerm('users.economy'), async (req, res) => {
+adminRouter.post('/users/:id/xp', requirePerm('users.economy'), gate('user.xp'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const body = parse(z.object({ level: z.number().int().min(1).max(99).optional(), xp: z.number().int().min(0).max(10_000_000).optional(), reason: z.string().trim().min(2, '사유를 적어 주세요.').max(200) }), req.body)
   const xp = body.level ? totalXpForLevel(body.level) : body.xp
@@ -173,7 +176,7 @@ adminRouter.post('/users/:id/xp', requirePerm('users.economy'), async (req, res)
   res.json({ ok: true })
 })
 
-adminRouter.post('/users/:id/role', requirePerm('users.role'), async (req, res) => {
+adminRouter.post('/users/:id/role', requirePerm('users.role'), gate('user.role'), async (req, res) => {
   const u = await target(req, parse(idParam, req.params.id))
   const { role } = parse(z.object({ role: z.enum(ROLES) }), req.body)
   if (u.role === 'SUPER_ADMIN' && (await prisma.user.count({ where: { role: 'SUPER_ADMIN', deletedAt: null } })) <= 1) throw bad('마지막 최고 관리자의 등급은 내릴 수 없어요.')
@@ -188,7 +191,7 @@ adminRouter.get('/resets', requirePerm('users.password'), async (_req, res) => {
   res.json(rows.map((r) => ({ id: r.id, status: r.status, message: r.message, user: r.user, createdAt: r.createdAt, expiresAt: r.expiresAt })))
 })
 
-adminRouter.post('/resets/:id/issue', requirePerm('users.password'), async (req, res) => {
+adminRouter.post('/resets/:id/issue', requirePerm('users.password'), gate('user.recovery'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const r = await prisma.passwordResetRequest.findUnique({ where: { id } })
   if (!r || r.status !== 'PENDING') throw bad('처리할 수 없는 요청이에요.')
@@ -198,7 +201,7 @@ adminRouter.post('/resets/:id/issue', requirePerm('users.password'), async (req,
   res.json({ code, expiresInHours: 24 })
 })
 
-adminRouter.post('/resets/:id/reject', requirePerm('users.password'), async (req, res) => {
+adminRouter.post('/resets/:id/reject', requirePerm('users.password'), gate('user.recovery'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   await prisma.passwordResetRequest.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED', handledBy: me(req).id, handledAt: new Date() } })
   await adminLog(prisma, me(req).id, '비밀번호 재설정 요청 거절', 'RESET', id)
@@ -223,7 +226,7 @@ adminRouter.get('/weapons', requirePerm('weapons.moderate'), async (req, res) =>
   })
 })
 
-adminRouter.post('/weapons/:id/hide', requirePerm('weapons.moderate'), async (req, res) => {
+adminRouter.post('/weapons/:id/hide', requirePerm('weapons.moderate'), gate('weapon.hide'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const { hidden, reason } = parse(z.object({ hidden: z.boolean(), reason: z.string().max(200).default('') }), req.body)
   await prisma.weapon.update({ where: { id }, data: { hidden, hiddenReason: hidden ? reason : null } })
@@ -231,7 +234,7 @@ adminRouter.post('/weapons/:id/hide', requirePerm('weapons.moderate'), async (re
   res.json({ ok: true })
 })
 
-adminRouter.post('/weapons/:id/delete', requirePerm('weapons.delete'), async (req, res) => {
+adminRouter.post('/weapons/:id/delete', requirePerm('weapons.delete'), gate('weapon.delete'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const { restore } = parse(z.object({ restore: z.boolean().default(false) }), req.body)
   await prisma.weapon.update({ where: { id }, data: { deletedAt: restore ? null : new Date() } })
@@ -241,7 +244,7 @@ adminRouter.post('/weapons/:id/delete', requirePerm('weapons.delete'), async (re
 
 // 무기 수정: name, type and stats (weapon balance fixes)
 const statN = z.number().int().min(1).max(100)
-adminRouter.patch('/weapons/:id', requirePerm('weapons.delete'), async (req, res) => {
+adminRouter.patch('/weapons/:id', requirePerm('weapons.delete'), gate('weapon.edit'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const body = parse(z.object({
     name: z.string().trim().min(1).max(16).optional(),
@@ -257,7 +260,7 @@ adminRouter.patch('/weapons/:id', requirePerm('weapons.delete'), async (req, res
 })
 
 // 무기 추가: give a player a ready-made weapon of a type
-adminRouter.post('/weapons/give', requirePerm('weapons.delete'), async (req, res) => {
+adminRouter.post('/weapons/give', requirePerm('weapons.delete'), gate('weapon.give'), async (req, res) => {
   const body = parse(z.object({ userId: z.number().int().positive(), type: z.enum(WEAPON_TYPES as unknown as [WeaponType, ...WeaponType[]]), name: z.string().trim().min(1).max(16) }), req.body)
   if (checkWeaponName(body.name)) throw bad(checkWeaponName(body.name)!)
   const u = await prisma.user.findFirst({ where: { id: body.userId, deletedAt: null } })
@@ -288,7 +291,7 @@ adminRouter.get('/items', requirePerm('shop'), async (_req, res) => {
   res.json(items.map((i) => ({ ...i, effect: parseJson(i.effect, {}), sold: i._count.purchases })))
 })
 
-adminRouter.post('/items', requirePerm('shop'), async (req, res) => {
+adminRouter.post('/items', requirePerm('shop'), gate('shop.edit'), async (req, res) => {
   const body = parse(itemSchema.extend({ id: z.string().regex(/^[a-z0-9_]{3,40}$/, '상품 ID는 영문 소문자·숫자·_ 3~40자예요.') }), req.body)
   if (await prisma.item.findUnique({ where: { id: body.id } })) throw bad('이미 있는 상품 ID예요.')
   await prisma.item.create({ data: { ...body, effect: JSON.stringify(body.effect) } })
@@ -296,7 +299,7 @@ adminRouter.post('/items', requirePerm('shop'), async (req, res) => {
   res.json({ ok: true })
 })
 
-adminRouter.patch('/items/:id', requirePerm('shop'), async (req, res) => {
+adminRouter.patch('/items/:id', requirePerm('shop'), gate('shop.edit'), async (req, res) => {
   const id = String(req.params.id)
   const body = parse(itemSchema.partial(), req.body)
   const before = await prisma.item.findUnique({ where: { id } })
@@ -307,7 +310,7 @@ adminRouter.patch('/items/:id', requirePerm('shop'), async (req, res) => {
   res.json({ ok: true })
 })
 
-adminRouter.delete('/items/:id', requirePerm('shop'), async (req, res) => {
+adminRouter.delete('/items/:id', requirePerm('shop'), gate('shop.edit'), async (req, res) => {
   const id = String(req.params.id)
   if (id === 'tool_ballpoint') throw bad('기본 펜은 지울 수 없어요.')
   await prisma.item.update({ where: { id }, data: { deletedAt: new Date(), onSale: false } })
@@ -321,7 +324,7 @@ adminRouter.get('/purchases', requirePerm('shop'), async (req, res) => {
   res.json(rows.map((r) => ({ id: r.id, user: r.user.nickname, userId: r.userId, item: r.item.name, itemId: r.itemId, price: r.price, createdAt: r.createdAt, refundedAt: r.refundedAt, refundReason: r.refundReason })))
 })
 
-adminRouter.post('/purchases/:id/refund', requirePerm('shop'), async (req, res) => {
+adminRouter.post('/purchases/:id/refund', requirePerm('shop'), gate('shop.refund'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const { reason } = parse(z.object({ reason: z.string().trim().min(2, '사유를 적어 주세요.').max(200) }), req.body)
   await prisma.$transaction(async (tx) => {
@@ -343,22 +346,22 @@ adminRouter.post('/purchases/:id/refund', requirePerm('shop'), async (req, res) 
 const date = z.coerce.date()
 const crud = {
   missions: {
-    perm: 'missions' as const, label: '미션',
+    perm: 'missions' as const, label: '미션', gate: 'mission.edit' as const,
     schema: z.object({ title: z.string().trim().min(1).max(60), description: z.string().max(200).default(''), period: z.enum(['DAILY', 'WEEKLY', 'EVENT']), goalType: z.enum(MISSION_GOALS), goalCount: z.number().int().min(1).max(1000), rewardCoins: z.number().int().min(0).max(100000), rewardXp: z.number().int().min(0).max(100000), active: z.boolean().default(true), startAt: date.nullable().optional(), endAt: date.nullable().optional(), eventId: z.number().int().nullable().optional(), sortOrder: z.number().int().default(0) }),
     model: () => prisma.mission,
   },
   events: {
-    perm: 'events' as const, label: '이벤트',
-    schema: z.object({ title: z.string().trim().min(1).max(60), description: z.string().max(300).default(''), startAt: date, endAt: date, active: z.boolean().default(true), rewardCoins: z.number().int().min(0).default(0), rewardXp: z.number().int().min(0).default(0), coinBonus: z.number().min(1).max(5).default(1) }),
+    perm: 'events' as const, label: '이벤트', gate: 'event.edit' as const,
+    schema: z.object({ title: z.string().trim().min(1).max(60), description: z.string().max(300).default(''), startAt: date, endAt: date, active: z.boolean().default(true), rewardCoins: z.number().int().min(0).default(0), rewardXp: z.number().int().min(0).default(0), coinBonus: z.number().min(1).max(5).default(1), shopDiscount: z.number().int().min(0).max(90).default(0) }),
     model: () => prisma.gameEvent,
   },
   notices: {
-    perm: 'notices' as const, label: '공지',
+    perm: 'notices' as const, label: '공지', gate: 'notice.edit' as const,
     schema: z.object({ title: z.string().trim().min(1).max(80), body: z.string().trim().min(1).max(3000), pinned: z.boolean().default(false), publishAt: date.default(() => new Date()), notifyAll: z.boolean().default(false) }),
     model: () => prisma.notice,
   },
   contests: {
-    perm: 'contests' as const, label: '무기 대회',
+    perm: 'contests' as const, label: '무기 대회', gate: 'contest.edit' as const,
     schema: z.object({ title: z.string().trim().min(1).max(60), category: z.enum(['cool', 'creative', 'cute', 'unique', 'weekly', 'event']), description: z.string().max(300).default(''), submitStartAt: date, submitEndAt: date, voteEndAt: date, rewards: z.array(z.number().int().min(0)).max(10).default([1000, 600, 300]) }),
     model: () => prisma.contest,
   },
@@ -372,7 +375,7 @@ for (const [name, def] of Object.entries(crud)) {
     const rows = await m().findMany({ where: { deletedAt: null }, orderBy: { id: 'desc' }, take: 200 })
     res.json(rows.map((r: Record<string, unknown>) => (name === 'contests' ? { ...r, rewards: parseJson(r.rewards as string, []), status: contestStatus(r as never) } : r)))
   })
-  adminRouter.post(`/${name}`, requirePerm(def.perm), async (req, res) => {
+  adminRouter.post(`/${name}`, requirePerm(def.perm), gate(def.gate), async (req, res) => {
     const body = parse(schema, req.body) as Record<string, unknown>
     if (name === 'notices') body.createdById = me(req).id
     if (name === 'contests') body.rewards = JSON.stringify(body.rewards)
@@ -380,7 +383,7 @@ for (const [name, def] of Object.entries(crud)) {
     await adminLog(prisma, me(req).id, `${def.label} 생성`, name.toUpperCase(), row.id, String(body.title ?? ''))
     res.json({ ok: true, id: row.id })
   })
-  adminRouter.patch(`/${name}/:id`, requirePerm(def.perm), async (req, res) => {
+  adminRouter.patch(`/${name}/:id`, requirePerm(def.perm), gate(def.gate), async (req, res) => {
     const id = parse(idParam, req.params.id)
     const body = parse(schema.partial(), req.body) as Record<string, unknown>
     if (name === 'contests' && body.rewards) body.rewards = JSON.stringify(body.rewards)
@@ -389,7 +392,7 @@ for (const [name, def] of Object.entries(crud)) {
     await adminLog(prisma, me(req).id, `${def.label} 수정`, name.toUpperCase(), id)
     res.json({ ok: true })
   })
-  adminRouter.delete(`/${name}/:id`, requirePerm(def.perm), async (req, res) => {
+  adminRouter.delete(`/${name}/:id`, requirePerm(def.perm), gate(def.gate), async (req, res) => {
     const id = parse(idParam, req.params.id)
     await m().update({ where: { id }, data: { deletedAt: new Date(), ...(name === 'missions' || name === 'events' ? { active: false } : {}) } })
     await adminLog(prisma, me(req).id, `${def.label} 삭제`, name.toUpperCase(), id)
@@ -406,7 +409,7 @@ adminRouter.get('/game', requirePerm('game'), async (_req, res) => {
   })
 })
 
-adminRouter.post('/battles/:id/end', requirePerm('game'), async (req, res) => {
+adminRouter.post('/battles/:id/end', requirePerm('game'), gate('live.endBattle'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const b = activeBattles().find((x) => x.matchId === id)
   if (!b) throw notFound('진행 중인 전투가 아니에요.')
@@ -415,14 +418,14 @@ adminRouter.post('/battles/:id/end', requirePerm('game'), async (req, res) => {
   res.json({ ok: true })
 })
 
-adminRouter.put('/config/battle', requirePerm('game'), async (req, res) => {
+adminRouter.put('/config/battle', requirePerm('game'), gate('game.config'), async (req, res) => {
   const body = parse(z.object({ durationSec: z.number().int().min(60).max(900), respawn: z.boolean(), enabledMaps: z.array(z.enum(MAP_IDS as [string, ...string[]])).min(1), maxFriendRewardsCount: z.number().int().min(0).max(100), damageScale: z.number().min(0.25).max(4).default(1), hpScale: z.number().min(0.25).max(4).default(1) }), req.body)
   await setBattle({ ...DEFAULT_BATTLE, ...body })
   await adminLog(prisma, me(req).id, '전투 설정 변경', 'CONFIG', 'battle', JSON.stringify(body))
   res.json({ ok: true })
 })
 
-adminRouter.put('/config/rewards', requirePerm('game'), async (req, res) => {
+adminRouter.put('/config/rewards', requirePerm('game'), gate('game.config'), async (req, res) => {
   const n = z.number().int().min(0).max(100000)
   const body = parse(z.object({
     participateCoins: n, participateXp: n, winCoins: n, winXp: n, lossCoins: n, lossXp: n, drawCoins: n, drawXp: n, friendPlayXp: n, friendAddCoins: n, firstLoginCoins: n, tutorialCoins: n,
@@ -444,7 +447,7 @@ adminRouter.get('/reports', requirePerm('reports'), async (req, res) => {
   res.json(rows.map((r) => ({ ...r, reporter: r.reporter.nickname, handler: r.handler?.nickname ?? null, targetNickname: targets.find((t) => t.id === r.targetUserId)?.nickname ?? null })))
 })
 
-adminRouter.patch('/reports/:id', requirePerm('reports'), async (req, res) => {
+adminRouter.patch('/reports/:id', requirePerm('reports'), gate('report.handle'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const body = parse(z.object({ status: z.enum(['PENDING', 'REVIEWING', 'RESOLVED', 'REJECTED']), resolution: z.string().max(300).default('') }), req.body)
   await prisma.report.update({ where: { id }, data: { ...body, handlerId: me(req).id, handledAt: new Date() } })
@@ -457,7 +460,7 @@ adminRouter.get('/tickets', requirePerm('support'), async (_req, res) => {
   res.json(rows)
 })
 
-adminRouter.post('/tickets/:id/reply', requirePerm('support'), async (req, res) => {
+adminRouter.post('/tickets/:id/reply', requirePerm('support'), gate('report.handle'), async (req, res) => {
   const id = parse(idParam, req.params.id)
   const { reply } = parse(z.object({ reply: z.string().trim().min(1).max(2000) }), req.body)
   const t = await prisma.supportTicket.update({ where: { id }, data: { reply, status: 'ANSWERED', repliedBy: me(req).id, repliedAt: new Date() } })
@@ -467,7 +470,7 @@ adminRouter.post('/tickets/:id/reply', requirePerm('support'), async (req, res) 
 })
 
 // ── mail (rewards/gifts to one player or everyone) ──
-adminRouter.post('/mail', requirePerm('users.economy'), async (req, res) => {
+adminRouter.post('/mail', requirePerm('users.economy'), gate('mail.send'), async (req, res) => {
   const body = parse(z.object({
     userId: z.number().int().positive().nullable(), type: z.enum(['REWARD', 'EVENT', 'ADMIN', 'GIFT']).default('ADMIN'), title: z.string().trim().min(1).max(60), body: z.string().max(1000).default(''),
     coins: z.number().int().min(0).max(1_000_000).default(0), xp: z.number().int().min(0).max(1_000_000).default(0), itemId: z.string().nullable().default(null), days: z.number().int().min(1).max(365).default(30),
@@ -484,6 +487,7 @@ adminRouter.post('/mail', requirePerm('users.economy'), async (req, res) => {
 
 // ── server status & logs ──
 adminRouter.use('/sheets', requirePerm('server'), sheetsRouter)
+adminRouter.use(adminPlusRouter)
 
 adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
   let dbBytes = 0
@@ -506,7 +510,7 @@ adminRouter.get('/permissions', requirePerm('users.role'), (_req, res) => {
   res.json({ permissions: list })
 })
 
-adminRouter.put('/permissions', requirePerm('users.role'), async (req, res) => {
+adminRouter.put('/permissions', requirePerm('users.role'), gate('perm.edit'), async (req, res) => {
   const body = parse(z.object({ permissions: z.record(z.string(), z.string()) }), req.body)
   await savePermissions(body.permissions as Partial<Record<Permission, Role>>)
   await adminLog(prisma, me(req).id, '관리자 권한 설정 변경', 'CONFIG', 'permissions', JSON.stringify(body.permissions))
@@ -517,7 +521,7 @@ adminRouter.get('/maintenance', requirePerm('server'), async (_req, res) => {
   res.json(await getMaintenance())
 })
 
-adminRouter.put('/maintenance', requirePerm('server'), async (req, res) => {
+adminRouter.put('/maintenance', requirePerm('server'), gate('server.maintenance'), async (req, res) => {
   const body = parse(z.object({ on: z.boolean(), message: z.string().trim().min(1, '점검 안내 문구를 적어 주세요.').max(200) }), req.body)
   const m = { on: body.on, message: body.message, since: body.on ? new Date().toISOString() : null }
   await setMaintenance(m)
@@ -527,7 +531,7 @@ adminRouter.put('/maintenance', requirePerm('server'), async (req, res) => {
 })
 
 // 긴급 알림: a full-screen popup for everyone online right now
-adminRouter.post('/alert', requirePerm('notices'), async (req, res) => {
+adminRouter.post('/alert', requirePerm('notices'), gate('notice.alert'), async (req, res) => {
   const body = parse(z.object({ title: z.string().trim().min(1, '제목을 적어 주세요.').max(40), message: z.string().trim().min(1, '내용을 적어 주세요.').max(300), level: z.enum(['info', 'warning', 'danger']).default('warning') }), req.body)
   emitAll('admin:alert', { ...body, at: new Date().toISOString() })
   await adminLog(prisma, me(req).id, '긴급 알림 발송', 'NOTICE', 'alert', `${body.title}: ${body.message}`)

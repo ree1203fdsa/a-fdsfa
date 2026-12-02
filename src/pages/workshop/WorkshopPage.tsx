@@ -1,3 +1,4 @@
+import { useTodayTheme } from '@/components/PlayerExtras'
 import { themeOf } from '@shared/dailyTheme'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ const AUTOSAVE_KEY = (uid: number) => `cw_workshop_${uid}`
 type TypeChoice = WeaponType | 'auto'
 
 export default function WorkshopPage() {
+  const theme = useTodayTheme() ?? themeOf()
   const nav = useNavigate()
   const qc = useQueryClient()
   const [params] = useSearchParams()
@@ -245,7 +247,7 @@ export default function WorkshopPage() {
         <IconButton label="로비로" onClick={() => nav('/')}>←</IconButton>
         <div className="min-w-0 flex-1">
           <h1 className="truncate whitespace-nowrap font-display text-xl leading-tight sm:text-2xl">🖌️ 무기 제작소</h1>
-          <p className="truncate text-xs text-dim"><span className="font-bold text-[#ffd23f]">{themeOf().emoji} 오늘의 주제: {themeOf().word}</span> · {themeOf().hint}</p>
+          <p className="truncate text-xs text-dim"><span className="font-bold text-[#ffd23f]">{theme.emoji} 오늘의 주제: {theme.word}</span> · {theme.hint}</p>
         </div>
         <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setShowDrafts(true)} aria-label="불러오기">📂<span className="hidden sm:inline"> 불러오기</span></Button>
         <Button size="sm" variant="secondary" className="shrink-0" loading={savingDraft} onClick={saveDraft} aria-label="그림 저장">💾<span className="hidden sm:inline"> 그림 저장</span></Button>

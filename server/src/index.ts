@@ -1,3 +1,4 @@
+import './services/restoreOnBoot.ts'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import { existsSync } from 'node:fs'
@@ -16,6 +17,11 @@ import { adminRouter } from './routes/admin.ts'
 import { setupRealtime } from './realtime/index.ts'
 import { startJobs } from './services/jobs.ts'
 import { startBackups } from './services/firebaseBackup.ts'
+import { loadTiers } from './services/approvals.ts'
+import { live, loadLiveConfig } from './services/config.ts'
+import { startOps } from './services/ops.ts'
+import { setAdminIo } from './routes/adminPlus.ts'
+import { setExtraBanned } from '../../shared/text.ts'
 import { startPhoneSync } from './routes/phone.ts'
 import { supportRouter } from './routes/content.ts'
 
@@ -95,10 +101,14 @@ const io = new Server(server, {
   cors: { origin: (origin, cb) => cb(null, !origin || SOCKET_ORIGINS.some((r) => r.test(origin))), credentials: false },
 })
 setIo(io)
+setAdminIo(io)
 setupRealtime(io)
 startJobs()
 startBackups()
 void loadPermissions()
+void loadTiers()
+void loadLiveConfig().then(() => setExtraBanned(live.words))
+startOps()
 startPhoneSync()
 
 server.listen(PORT, () => {

@@ -1,3 +1,4 @@
+import { PlayerPopups } from '@/components/PlayerExtras'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Button, Loading, Toasts } from '@/components/ui'
@@ -84,6 +85,7 @@ const SeasonPage = lazy(() => import('@/pages/progress/SeasonPage'))
 const ReplayPage = lazy(() => import('@/pages/battle/ReplayPage'))
 const ReplaysPage = lazy(() => import('@/pages/battle/ReplaysPage'))
 const MinigamesPage = lazy(() => import('@/pages/content/MinigamesPage'))
+const CouponPage = lazy(() => import('@/components/PlayerExtras'))
 const EmailLinkPage = lazy(() => import('@/pages/auth/EmailLinkPage'))
 const SupportPage = lazy(() => import('@/pages/content/SupportPage'))
 const AdminLayout = lazy(() => import('@/pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
@@ -100,6 +102,15 @@ const AdminReports = adminPage('AdminReports')
 const AdminMail = adminPage('AdminMail')
 const AdminServer = adminPage('AdminServer')
 const AdminSheets = lazy(() => import('@/pages/admin/SheetPage').then((m) => ({ default: m.AdminSheets })))
+const plus = <K extends 'AdminApprovals' | 'AdminStats' | 'AdminLive' | 'AdminMembers' | 'AdminBalance' | 'AdminOps' | 'AdminSystem'>(k: K) =>
+  lazy(() => import('@/pages/admin/AdminPlus').then((m) => ({ default: m[k] as React.ComponentType<object> })))
+const AdminApprovals = plus('AdminApprovals')
+const AdminStats = plus('AdminStats')
+const AdminLive = plus('AdminLive')
+const AdminMembers = plus('AdminMembers')
+const AdminBalance = plus('AdminBalance')
+const AdminOps = plus('AdminOps')
+const AdminSystem = plus('AdminSystem')
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
@@ -151,6 +162,7 @@ export default function App() {
         <Route path="/season" element={<RequireAuth><SeasonPage /></RequireAuth>} />
         <Route path="/replays" element={<RequireAuth><ReplaysPage /></RequireAuth>} />
         <Route path="/minigames" element={<RequireAuth><MinigamesPage /></RequireAuth>} />
+        <Route path="/coupon" element={<RequireAuth><CouponPage /></RequireAuth>} />
         <Route path="/replay/:id" element={<RequireAuth><ReplayPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
@@ -169,6 +181,13 @@ export default function App() {
           <Route path="mail" element={<AdminMail />} />
           <Route path="server" element={<AdminServer />} />
           <Route path="sheets" element={<AdminSheets />} />
+          <Route path="approvals" element={<AdminApprovals />} />
+          <Route path="stats" element={<AdminStats />} />
+          <Route path="live" element={<AdminLive />} />
+          <Route path="members" element={<AdminMembers />} />
+          <Route path="balance" element={<AdminBalance />} />
+          <Route path="ops" element={<AdminOps />} />
+          <Route path="system" element={<AdminSystem />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -178,6 +197,7 @@ export default function App() {
       <SettingsApplier />
       <SystemOverlays />
       <PaintTaps />
+      <PlayerPopups />
       <Toasts />
     </>
   )

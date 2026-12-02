@@ -1,3 +1,5 @@
+import { live } from './services/config.ts'
+import { verifiedEmailFromToken } from './services/firebaseAuth.ts'
 import bcrypt from 'bcryptjs'
 import crypto from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -417,9 +419,30 @@ adminAuthRouter.post('/login', rateLimit('admin-login', 10, 10 * 60_000), async 
   if (!isStaff(u!.role)) throw forbidden('운영 권한이 없는 계정이에요.')
   const blocked = accountBlockReason(u!)
   if (blocked) throw forbidden(blocked)
+  // 관리자 2단계 로그인: a Firebase email link to the admin's verified email must be opened too
+  if (live.admin2fa && u!.email && u!.emailVerified) {
+    const pending = crypto.randomBytes(24).toString('hex')
+    pending2fa.set(pending, { userId: u!.id, exp: Date.now() + 15 * 60_000 })
+    return res.json({ need2fa: true, pending, email: u!.email })
+  }
   await createSession(req, res, u!.id, 'ADMIN', false)
   await prisma.adminLog.create({ data: { adminId: u!.id, action: '운영자 로그인', detail: req.ip ?? '' } })
   res.json({ admin: adminView(u!) })
+})
+
+const pending2fa = new Map<string, { userId: number; exp: number }>()
+adminAuthRouter.post('/2fa', rateLimit('admin-2fa', 10, 10 * 60_000), async (req, res) => {
+  const { pending, idToken } = parse(z.object({ pending: z.string().max(80), idToken: z.string().max(4000) }), req.body)
+  const p = pending2fa.get(pending)
+  if (!p || p.exp < Date.now()) throw bad('로그인 시간이 지났어요. 처음부터 다시 로그인해 주세요.')
+  const u = await prisma.user.findUnique({ where: { id: p.userId } })
+  if (!u || !isStaff(u.role) || accountBlockReason(u)) throw forbidden('운영 권한이 없는 계정이에요.')
+  const email = await verifiedEmailFromToken(idToken).catch(() => '')
+  if (!email || email.toLowerCase() !== (u.email ?? '').toLowerCase()) throw forbidden('인증한 이메일이 관리자 계정의 이메일과 달라요.')
+  pending2fa.delete(pending)
+  await createSession(req, res, u.id, 'ADMIN', false)
+  await prisma.adminLog.create({ data: { adminId: u.id, action: '운영자 로그인 (2단계 인증)', detail: req.ip ?? '' } })
+  res.json({ admin: adminView(u) })
 })
 
 adminAuthRouter.post('/logout', async (req, res) => {

@@ -9,8 +9,8 @@ import { bad, forbidden, idParam, notFound, parse } from '../http.ts'
 export const MAX_MAPS = 10
 export const mapsRouter = Router()
 
-const view = (m: { id: number; name: string; theme: string; grid: string; isPublic: boolean; plays: number; userId: number; updatedAt: Date }, owner?: string) => ({
-  id: m.id, name: m.name, theme: m.theme, grid: m.grid, isPublic: m.isPublic, plays: m.plays, userId: m.userId, owner, updatedAt: m.updatedAt,
+const view = (m: { id: number; name: string; theme: string; grid: string; isPublic: boolean; plays: number; userId: number; updatedAt: Date; featured?: boolean }, owner?: string) => ({
+  featured: m.featured ?? false, id: m.id, name: m.name, theme: m.theme, grid: m.grid, isPublic: m.isPublic, plays: m.plays, userId: m.userId, owner, updatedAt: m.updatedAt,
 })
 
 /** Resolves a "custom:<id>" map for a player: their own map, or anyone's public map. */
@@ -26,7 +26,7 @@ export async function customMapFor(mapId: string, userId: number): Promise<MapDe
 mapsRouter.get('/', async (req, res) => {
   const mine = await prisma.customMap.findMany({ where: { userId: req.user!.id }, orderBy: { updatedAt: 'desc' } })
   const pub = await prisma.customMap.findMany({
-    where: { isPublic: true, hidden: false, NOT: { userId: req.user!.id } }, orderBy: [{ plays: 'desc' }, { updatedAt: 'desc' }], take: 30,
+    where: { isPublic: true, hidden: false, NOT: { userId: req.user!.id } }, orderBy: [{ featured: 'desc' }, { plays: 'desc' }, { updatedAt: 'desc' }], take: 30,
     include: { user: { select: { nickname: true } } },
   })
   res.json({ mine: mine.map((m) => view(m)), public: pub.map((m) => view(m, m.user.nickname)), max: MAX_MAPS })

@@ -1,3 +1,4 @@
+import { todayTheme } from '../services/theme.ts'
 import { kstDateKey } from '../../../shared/progression.ts'
 import { THEME_REWARD, themeOf } from '../../../shared/dailyTheme.ts'
 import { Router } from 'express'
@@ -171,7 +172,7 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
     // 오늘의 그림 주제: first themed weapon of the day earns a bonus
     let themeCoins = 0
     if (body.theme) {
-      const t = themeOf()
+      const t = todayTheme()
       const g = await grant(tx, user.id, 'theme:' + t.date, THEME_REWARD.createCoins, THEME_REWARD.createXp, `오늘의 주제 "${t.word}" 그리기`)
       if (g.granted) {
         themeCoins = g.coins

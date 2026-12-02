@@ -11,6 +11,7 @@ export const shopRouter = Router()
 export const itemsRouter = Router()
 
 shopRouter.get('/', async (req, res) => {
+  const discount = await shopDiscount()
   const now = new Date()
   const [items, owned, papers] = await Promise.all([
     prisma.item.findMany({ where: { deletedAt: null }, orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }] }),
@@ -23,6 +24,7 @@ shopRouter.get('/', async (req, res) => {
   const isOwned = (id: string, category: string) => ownedMap.has(id) || (admin && category !== 'SLOT')
   res.json({
     coins: req.user!.coins,
+    discount,
     gems: req.user!.gems,
     level: req.user!.level,
     adminPlay: admin,
@@ -31,7 +33,7 @@ shopRouter.get('/', async (req, res) => {
     items: items
       .filter((i) => i.onSale || ownedMap.has(i.id))
       .map((i) => ({
-        id: i.id, category: i.category, slot: i.slot, name: i.name, description: i.description, price: i.price,
+        id: i.id, category: i.category, slot: i.slot, name: i.name, description: i.description, price: discounted(i.price, discount), basePrice: i.price,
         effect: parseJson(i.effect, {}), limited: i.limited, stock: i.stock, gemPrice: i.gemPrice,
         available: i.onSale && (!i.saleEndAt || i.saleEndAt > now) && (i.stock === null || i.stock > 0),
         owned: isOwned(i.id, i.category), equipped: ownedMap.get(i.id)?.equipped ?? false,
@@ -53,13 +55,13 @@ shopRouter.post('/buy', rateLimit('buy', 30, 60_000), async (req, res) => {
       const u = await tx.user.findUniqueOrThrow({ where: { id: userId } })
       const add = parseJson<{ slots?: number }>(item.effect, {}).slots ?? 5
       if (u.inventorySlots >= MAX_INVENTORY_SLOTS) throw bad(`보관함은 최대 ${MAX_INVENTORY_SLOTS}칸까지 늘릴 수 있어요.`, 'MAX_SLOTS')
-      await changeCoins(tx, userId, -item.price, `구매: ${item.name}`, 'item', item.id)
+      await changeCoins(tx, userId, -discounted(item.price, await shopDiscount()), `구매: ${item.name}`, 'item', item.id)
       await tx.user.update({ where: { id: userId }, data: { inventorySlots: Math.min(MAX_INVENTORY_SLOTS, u.inventorySlots + add) } })
     } else {
       const has = await tx.userItem.findUnique({ where: { userId_itemId: { userId, itemId } } })
       if (has && has.quantity > 0) throw conflict('이미 가지고 있는 아이템이에요.', 'ALREADY_OWNED')
       if (item.gemPrice) await changeGems(tx, userId, -item.gemPrice)
-      else await changeCoins(tx, userId, -item.price, `구매: ${item.name}`, 'item', item.id)
+      else await changeCoins(tx, userId, -discounted(item.price, await shopDiscount()), `구매: ${item.name}`, 'item', item.id)
       if (has) await tx.userItem.update({ where: { id: has.id }, data: { quantity: 1 } })
       else await tx.userItem.create({ data: { userId, itemId } })
     }
@@ -125,3 +127,11 @@ itemsRouter.get('/equipped', async (req, res) => {
   const rows = await prisma.userItem.findMany({ where: { userId: req.user!.id, equipped: true }, include: { item: true } })
   res.json(rows.filter((r) => r.item.slot).map((r) => ({ itemId: r.itemId, category: r.item.category, slot: r.item.slot, name: r.item.name, effect: parseJson(r.item.effect, {}) })))
 })
+
+/** 이벤트 상점 할인: the biggest discount among running events (%). */
+export async function shopDiscount() {
+  const now = new Date()
+  const ev = await prisma.gameEvent.findMany({ where: { deletedAt: null, active: true, startAt: { lte: now }, endAt: { gt: now } }, select: { shopDiscount: true } })
+  return Math.max(0, ...ev.map((e) => e.shopDiscount))
+}
+const discounted = (price: number, pct: number) => (pct > 0 ? Math.ceil((price * (100 - pct)) / 100) : price)

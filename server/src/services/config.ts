@@ -36,3 +36,38 @@ export interface Maintenance { on: boolean; message: string; since: string | nul
 const DEFAULT_MAINTENANCE: Maintenance = { on: false, message: '더 재미있는 게임을 위해 점검 중이에요. 잠시 후 다시 들어와 주세요!', since: null }
 export const getMaintenance = () => get<Maintenance>('maintenance', DEFAULT_MAINTENANCE)
 export const setMaintenance = (v: Maintenance) => set('maintenance', v)
+
+// ── 관리자가 바꾸는 운영 설정 (메모리에 들고 있다가 바로 반영) ──
+export interface WeaponBalance { damage: number; speed: number; defense: number }
+export interface AiTuning { reaction?: number; aimError?: number; attackRate?: number; block?: number; dodge?: number }
+export interface ThemeOverride { word: string; emoji: string; hint: string }
+export interface Banner { id: string; emoji: string; title: string; text: string; link: string; color: string; active: boolean }
+export interface AutoSanction { reports: number; minutes: number }
+export interface ServerSchedule { restartHour: number | null; maintenance: { startAt: string; endAt: string; message: string } | null }
+
+export const live = {
+  balance: {} as Record<string, WeaponBalance>,
+  ai: {} as Record<string, AiTuning>,
+  themes: {} as Record<string, ThemeOverride>,
+  banners: [] as Banner[],
+  words: [] as string[],
+  autoSanction: { reports: 3, minutes: 60 } as AutoSanction,
+  season: {} as Record<string, { coins?: number; xp?: number; gems?: number }>,
+  schedule: { restartHour: null, maintenance: null } as ServerSchedule,
+  admin2fa: false,
+}
+type LiveKey = keyof typeof live
+
+export async function loadLiveConfig() {
+  const rows = await prisma.gameConfig.findMany({ where: { key: { startsWith: 'live.' } } })
+  for (const r of rows) {
+    const k = r.key.slice(5) as LiveKey
+    if (k in live) (live as Record<string, unknown>)[k] = parseJson(r.value, live[k])
+  }
+}
+
+export async function setLive<K extends LiveKey>(k: K, v: (typeof live)[K]) {
+  const key = 'live.' + k
+  await prisma.gameConfig.upsert({ where: { key }, create: { key, value: JSON.stringify(v) }, update: { value: JSON.stringify(v) } })
+  live[k] = v
+}

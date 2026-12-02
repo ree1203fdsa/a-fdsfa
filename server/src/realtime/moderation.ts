@@ -6,6 +6,14 @@ import { staffKickFromRoom } from './rooms.ts'
 
 const mutedUntil = new Map<number, number>()
 
+export function muteUser(userId: number, minutes: number) {
+  mutedUntil.set(userId, Date.now() + minutes * 60_000)
+}
+export function mutedUntilOf(userId: number) {
+  const t = mutedUntil.get(userId)
+  return t && t > Date.now() ? new Date(t) : null
+}
+
 export function isMuted(userId: number) {
   const t = mutedUntil.get(userId)
   return Boolean(t && t > Date.now())

@@ -14,6 +14,7 @@ interface ShopItem {
   price: number; gemPrice: number | null; effect: Record<string, unknown>; limited: boolean; stock: number | null; available: boolean; owned: boolean; equipped: boolean
 }
 interface ShopData {
+  discount?: number
   coins: number; level: number; slots: number; maxSlots: number; items: ShopItem[]
   papers: { id: string; name: string; unlockLevel: number; unlocked: boolean }[]
 }
@@ -81,6 +82,7 @@ export default function ShopPage() {
         }
       />
       <div className="mx-auto max-w-5xl space-y-4 p-4">
+        {(shop.data?.discount ?? 0) > 0 && <p className="panel cut-lg animate-pulse px-4 py-2 text-center font-display text-lg text-[#ffd23f]">🎉 이벤트 중! 코인 상품 {shop.data!.discount}% 할인</p>}
         <Tabs
           value={tab}
           onChange={(v) => setParams({ tab: v }, { replace: true })}

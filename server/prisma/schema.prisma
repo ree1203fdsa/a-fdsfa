@@ -488,6 +488,9 @@ model AdminLog {
   targetType String?
   targetId   String?
   detail     String   @default("")
+  /// JSON {method, path, body} that reverses this action (관리자 기록 되돌리기)
+  undo       String?
+  undoneAt   DateTime?
   createdAt  DateTime @default(now())
   admin      User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
@@ -520,6 +523,8 @@ model GameEvent {
   rewardCoins Int       @default(0)
   rewardXp    Int       @default(0)
   coinBonus   Float     @default(1)
+  /// 상점 할인율(%) while the event runs
+  shopDiscount Int      @default(0)
   createdAt   DateTime  @default(now())
   deletedAt   DateTime?
   missions    Mission[]
@@ -662,6 +667,7 @@ model CustomMap {
   isPublic  Boolean  @default(false)
   plays     Int      @default(0)
   hidden    Boolean  @default(false)
+  featured  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -681,4 +687,106 @@ model SeasonPass {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, seasonKey])
+}
+
+/// 승인 요청: an operator's action waiting for the super admin
+model ApprovalRequest {
+  id          Int       @id @default(autoincrement())
+  requesterId Int
+  actionKey   String
+  method      String
+  path        String
+  body        String    @default("{}")
+  summary     String    @default("")
+  status      String    @default("PENDING")
+  decidedById Int?
+  decidedAt   DateTime?
+  result      String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+}
+
+model UserTag {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  tag       String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, tag])
+  @@index([tag])
+}
+
+model AdminNote {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  adminId   Int
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Coupon {
+  code      String    @id
+  title     String    @default("")
+  coins     Int       @default(0)
+  gems      Int       @default(0)
+  xp        Int       @default(0)
+  itemId    String?
+  maxUses   Int?
+  uses      Int       @default(0)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+}
+
+model CouponUse {
+  id        Int      @id @default(autoincrement())
+  code      String
+  userId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([code, userId])
+}
+
+model Survey {
+  id        Int       @id @default(autoincrement())
+  question  String
+  options   String    @default("[]")
+  active    Boolean   @default(true)
+  endsAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model SurveyAnswer {
+  id        Int      @id @default(autoincrement())
+  surveyId  Int
+  userId    Int
+  choice    Int
+  createdAt DateTime @default(now())
+
+  @@unique([surveyId, userId])
+}
+
+model PatchNote {
+  id        Int      @id @default(autoincrement())
+  title     String
+  body      String
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+/// 토너먼트: players and bracket are JSON
+model Tournament {
+  id          Int      @id @default(autoincrement())
+  title       String
+  players     String   @default("[]")
+  bracket     String   @default("[]")
+  status      String   @default("RUNNING")
+  rewardCoins Int      @default(1000)
+  rewardGems  Int      @default(10)
+  winner      String?
+  createdAt   DateTime @default(now())
 }

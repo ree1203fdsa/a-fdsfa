@@ -1,3 +1,4 @@
+import { live } from '../services/config.ts'
 import { Router } from 'express'
 import { SEASON_ITEMS, SEASON_REWARDS, STARS_PER_TIER, currentSeason, tierOf } from '../../../shared/season.ts'
 import { prisma, type Tx } from '../db.ts'
@@ -6,6 +7,9 @@ import { changeGems, grant, notify } from '../services/economy.ts'
 import { z } from 'zod'
 
 export const seasonRouter = Router()
+
+/** Season rewards with the admin's changes applied. */
+export const rewardsNow = () => SEASON_REWARDS.map((r) => ({ ...r, ...live.season[r.tier] }))
 
 const parseClaimed = (s: string): number[] => {
   try {
@@ -42,7 +46,7 @@ seasonRouter.get('/', async (req, res) => {
   res.json({
     ...s,
     starsPerTier: STARS_PER_TIER,
-    rewards: SEASON_REWARDS.map((r) => ({ ...r, slot: SEASON_ITEMS.find((i) => i.id === r.itemId)?.slot ?? null })),
+    rewards: rewardsNow().map((r) => ({ ...r, slot: SEASON_ITEMS.find((i) => i.id === r.itemId)?.slot ?? null })),
   })
 })
 
@@ -58,7 +62,7 @@ async function claimTiers(userId: number, tiers: number[]) {
     const levelUps: number[] = []
     const items: string[] = []
     for (const t of todo) {
-      const r = SEASON_REWARDS[t - 1]
+      const r = rewardsNow()[t - 1]
       const g = await grant(tx, userId, `season:${season.key}:${t}`, r.coins, r.xp, `${season.name} 패스 ${t}단계 보상`)
       coins += g.coins
       xp += g.xp

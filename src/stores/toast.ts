@@ -29,7 +29,7 @@ export const useToast = create<ToastState>((set, get) => ({
 export const toast = {
   info: (t: string) => useToast.getState().push(t, 'info'),
   success: (t: string) => useToast.getState().push(t, 'success'),
-  error: (t: string) => useToast.getState().push(t, 'error'),
+  error: (t: string) => { if (t) useToast.getState().push(t, 'error') },
   coin: (t: string) => useToast.getState().push(t, 'coin'),
   level: (t: string) => useToast.getState().push(t, 'level'),
 }

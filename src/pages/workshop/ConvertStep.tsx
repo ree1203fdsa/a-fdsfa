@@ -1,3 +1,4 @@
+import { useTodayTheme } from '@/components/PlayerExtras'
 import { THEME_REWARD, themeOf } from '@shared/dailyTheme'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -65,7 +66,7 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
   const [params, setParams] = useState<ModelParams | null>(null)
   const [built, setBuilt] = useState(false)
   const [name, setName] = useState(initialName)
-  const today = themeOf()
+  const today = useTodayTheme() ?? themeOf()
   const [themed, setThemed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<{ id: number; tutorialCoins: number; discovered: string[] } | null>(null)

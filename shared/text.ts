@@ -2,6 +2,11 @@ const BANNED = [
   '씨발', '시발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '개새', '새끼', '지랄', '미친놈', '미친년', '닥쳐', '꺼져', '엿먹',
   '느금', '니애미', '애미', '애비', '섹스', '야동', 'fuck', 'shit', 'bitch', 'asshole', 'dick', 'pussy', 'nigger', 'sex',
 ]
+/** Extra words the admins added (server only). */
+let EXTRA: string[] = []
+export function setExtraBanned(list: string[]) {
+  EXTRA = list.map((w) => w.toLowerCase().trim()).filter(Boolean)
+}
 const RESERVED = ['admin', 'administrator', '운영자', '관리자', 'gm', 'colorwars', '컬러워즈']
 
 function normalize(s: string) {
@@ -10,12 +15,12 @@ function normalize(s: string) {
 
 export function containsBanned(s: string): boolean {
   const n = normalize(s)
-  return BANNED.some((w) => n.includes(w))
+  return [...BANNED, ...EXTRA].some((w) => n.includes(w))
 }
 
 export function filterChat(s: string): string {
   let out = s
-  for (const w of BANNED) {
+  for (const w of [...BANNED, ...EXTRA]) {
     const re = new RegExp(w.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s._\\-*]*'), 'gi')
     out = out.replace(re, (m) => '♡'.repeat(Math.min(4, m.length)))
   }

@@ -1,3 +1,6 @@
+import { live } from '../services/config.ts'
+import { todayTheme } from '../services/theme.ts'
+import { publicExtrasRouter } from './extras.ts'
 import { mapsRouter } from './maps.ts'
 import { emailMeRouter } from './email.ts'
 import { guildsRouter } from './guilds.ts'
@@ -37,6 +40,8 @@ apiRouter.use('/maps', mapsRouter)
 apiRouter.use('/season', seasonRouter)
 apiRouter.use('/replays', replaysRouter)
 apiRouter.use('/minigames', minigamesRouter)
+apiRouter.use('/', publicExtrasRouter)
+apiRouter.get('/theme/today', (_req, res) => { res.json(todayTheme()) })
 apiRouter.use('/blocks', blocksRouter)
 apiRouter.use('/ranking', rankingRouter)
 apiRouter.use('/codex', codexRouter)
@@ -86,6 +91,8 @@ apiRouter.get('/home', async (req, res) => {
   ])
   res.json({
     notices, events, unread, season,
+    banners: live.banners.filter((b) => b.active),
+    theme: todayTheme(),
     dailyMissions: missions.filter((m) => m.period === 'DAILY'),
     dailyResetAt: nextKstMidnight(),
   })

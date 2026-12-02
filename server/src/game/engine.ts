@@ -1,3 +1,4 @@
+import { live } from '../services/config.ts'
 import {
   COMBO_WINDOW, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
   SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
@@ -105,6 +106,9 @@ export class Battle {
     this.fighters = opts.players.map((p) => {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
       const prof = combatProfile(p.weapon.type, p.weapon.stats, specialBonus(toolsUsed(p.weapon.strokes)))
+      // 무기 밸런스 (관리자 설정): damage / speed multipliers per weapon type
+      const bal = live.balance[p.weapon.type]
+      if (bal) { prof.damage *= bal.damage ?? 1; prof.moveMul *= bal.speed ?? 1; prof.cooldown /= bal.speed ?? 1 }
       return {
         info: p, id: p.id, team: p.team, type: p.weapon.type, prof, special: specialOf(p.weapon.type),
         // yaw 0 faces -Z: RED starts at +Z looking toward BLUE, and vice versa.
@@ -548,6 +552,7 @@ export class Battle {
     if (from.info.boss) dmg *= 1.6
     let blocked = false
     if (this.time < to.shieldUntil) dmg *= 0.3
+    dmg /= live.balance[to.type]?.defense ?? 1
     if (to.input.block && to.prof.style === 'melee' && this.time >= to.stunUntil) {
       const [sx, sz] = src ?? [from.x, from.z]
       const ang = Math.atan2(-(sx - to.x), -(sz - to.z))

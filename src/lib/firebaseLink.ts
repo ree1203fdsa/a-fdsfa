@@ -19,6 +19,15 @@ export async function sendEmailLink(email: string, mode: 'verify' | 'reset') {
   } catch { /* storage unavailable: the link page will ask for the address */ }
 }
 
+/** 관리자 2단계 로그인: the link brings the admin back to the admin login page. */
+export async function sendAdminLink(email: string, pending: string) {
+  const { au, a } = await auth()
+  await a.sendSignInLinkToEmail(au, email, { url: `${location.origin}/admin/login?pending=${encodeURIComponent(pending)}`, handleCodeInApp: true })
+  try {
+    localStorage.setItem(STORE, email)
+  } catch { /* the page will ask for the address */ }
+}
+
 export function rememberedEmail() {
   try {
     return localStorage.getItem(STORE)

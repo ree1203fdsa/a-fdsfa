@@ -1,3 +1,4 @@
+import { autoSanction } from '../services/ops.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { CODEX, CODEX_REWARDS } from '../../../shared/codex.ts'
@@ -229,5 +230,6 @@ reportsRouter.post('/', rateLimit('report', 20, 3600_000), async (req, res) => {
   const dup = await prisma.report.count({ where: { reporterId: req.user!.id, targetType: body.targetType, targetId: body.targetId, status: 'PENDING' } })
   if (dup) throw conflict('이미 신고했어요. 운영팀이 확인 중이에요.')
   await prisma.report.create({ data: { ...body, reporterId: req.user!.id } })
+  if (body.targetUserId) void autoSanction(body.targetUserId)
   res.json({ ok: true })
 })

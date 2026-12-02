@@ -47,3 +47,13 @@ export function setupLobby(io: Server, socket: Socket) {
 export function findLobbyMessage(id: number) {
   return history.find((m) => m.id === id)
 }
+
+/** 채팅 관리: recent lobby messages and removing one. */
+export function lobbyHistory() {
+  return [...history]
+}
+export function deleteLobbyMessage(id: number) {
+  const i = history.findIndex((m) => m.id === id)
+  if (i >= 0) history.splice(i, 1)
+  return i >= 0
+}

@@ -368,3 +368,13 @@ export async function staffKickFromRoom(io: Server, userId: number) {
   await removeMember(io, r, userId, '운영진에 의해 방에서 내보내졌어요.')
   return true
 }
+
+/** 방 해산 (admin). */
+export async function closeRoomByCode(io: Server, code: string) {
+  const r = rooms.get(code)
+  if (!r) return false
+  system(r, '운영진이 방을 닫았어요.')
+  broadcast(io, r)
+  await closeRoom(io, r)
+  return true
+}

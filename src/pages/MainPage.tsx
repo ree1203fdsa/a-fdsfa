@@ -27,6 +27,7 @@ interface HomeData {
   season: { top: { rank: number; score: number; id: number; nickname: string; level: number }[]; me: { rank: number; score: number } | null }
   dailyMissions: Mission[]
   dailyResetAt: string
+  banners?: { id: string; emoji: string; title: string; text: string; link: string; color: string }[]
 }
 
 const GOAL_ICON: Record<string, string> = {
@@ -129,7 +130,7 @@ export default function MainPage() {
           {/* ── left column ── */}
           <div className="pointer-events-auto flex w-full max-w-[22rem] flex-col gap-2.5 overflow-y-auto scrollbar-thin sm:w-[22rem]">
             <SeasonCard data={home.data?.season} loading={home.isLoading} onMore={() => nav('/ranking')} />
-            <EventBanner events={home.data?.events} onOpen={() => home.data?.notices[0] && setNotice(home.data.notices[0])} />
+            <EventBanner events={home.data?.events} banners={home.data?.banners} onOpen={() => home.data?.notices[0] && setNotice(home.data.notices[0])} />
             <MenuButton color="from-[#ffe25a] to-[#ffae00]" dark icon="🖌️" title="무기 제작소" sub="나만의 무기를 그려보세요!" onClick={() => nav('/workshop')} />
             <MenuButton color="from-[#4fb6ff] to-[#1a6dff]" icon="⚔️" title="빠른 대전" sub="지금 바로 전투 시작!" onClick={() => nav('/play')} />
             <MenuButton color="from-[#b37bff] to-[#6d28e8]" icon="🏆" title="랭킹" sub="최고의 플레이어가 되어보세요!" onClick={() => nav('/ranking')} />
@@ -236,8 +237,28 @@ function SeasonCard({ data, loading, onMore }: { data?: HomeData['season']; load
   )
 }
 
-function EventBanner({ events, onOpen }: { events?: HomeData['events']; onOpen: () => void }) {
+function EventBanner({ events, banners, onOpen }: { events?: HomeData['events']; banners?: HomeData['banners']; onOpen: () => void }) {
   const e = events?.[0]
+  const nav = useNavigate()
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (!banners || banners.length < 2) return
+    const t = setInterval(() => setI((v) => v + 1), 5000)
+    return () => clearInterval(t)
+  }, [banners])
+  const b = banners?.length ? banners[i % banners.length] : null
+  if (b) {
+    return (
+      <button key={b.id} onClick={() => (b.link ? nav(b.link) : onOpen())} className="gloss animate-fade-up relative flex h-[4.6rem] shrink-0 items-center gap-3 overflow-hidden rounded-2xl px-4 text-left" style={{ background: `linear-gradient(90deg, ${b.color}, ${b.color}99)` }}>
+        <span className="text-4xl drop-shadow-[0_0_10px_#fff8]">{b.emoji}</span>
+        <span className="min-w-0 flex-1">
+          <span className="text-outline-sm block truncate font-display text-xl leading-tight text-white">{b.title}</span>
+          <span className="block truncate text-xs font-bold text-white/90">{b.text}</span>
+        </span>
+        <span className="font-display text-3xl">›</span>
+      </button>
+    )
+  }
   return (
     <button onClick={onOpen} className="gloss relative flex h-[4.6rem] shrink-0 items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#5b1fd6] via-[#8a2be2] to-[#3a1a9e] px-4 text-left">
       <span className="text-4xl drop-shadow-[0_0_10px_#ffc21a]">👑</span>
@@ -419,7 +440,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
     ['🏠', '로비', '/'], ['🎒', '무기 보관함', '/inventory'], ['🖌️', '무기 제작소', '/workshop'], ['🗺️', '맵 제작소', '/maps'], ['📦', '3D 무기 뷰어', '/viewer'], ['⚔️', '플레이', '/play'], ['🎮', '미니게임 월드', '/minigames'],
     ['👥', '친구', '/friends'], ['🛡️', '길드', '/guild'], ['🌈', '시즌 패스', '/season'], ['🎯', '미션', '/missions'], ['📅', '출석 체크', '/attendance'], ['🏆', '랭킹', '/ranking'], ['📺', '리플레이', '/replays'],
     ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
-    ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
+    ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['🎁', '쿠폰 입력', '/coupon'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
   ]
   if (!open) return null
   return (

@@ -83,8 +83,8 @@ export async function grant(tx: Tx, userId: number, key: string, coins: number, 
   return { granted: true, coins, xp, levelUps }
 }
 
-export async function adminLog(db: Db, adminId: number, action: string, targetType?: string, targetId?: string | number, detail = '') {
+export async function adminLog(db: Db, adminId: number, action: string, targetType?: string, targetId?: string | number, detail = '', undo?: { method: string; path: string; body?: unknown }) {
   await db.adminLog.create({
-    data: { adminId, action, targetType, targetId: targetId === undefined ? undefined : String(targetId), detail },
+    data: { adminId, action, targetType, targetId: targetId === undefined ? undefined : String(targetId), detail, undo: undo ? JSON.stringify(undo) : null },
   })
 }
