@@ -94,6 +94,11 @@ export default function PlayPage() {
               <span className="text-sm font-bold">방을 만들고 6자리 코드로 친구를 불러요. 최대 4명, 2대2 팀전!</span>
               <Pill className="bg-white/25 text-white">최대 4명</Pill>
             </button>
+            <button onClick={() => nav('/story')} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#3ddc84] to-[#1a7f4b] p-6 text-left sm:col-span-2">
+              <span className="text-6xl">📖</span>
+              <span className="text-outline font-display text-3xl">스토리 모드</span>
+              <span className="text-sm font-bold">물감이 사라진 세상을 구하는 모험! 3장 12스테이지, 보스도 나와요.</span>
+            </button>
             {!featureOff(features, 'ranked') && <button onClick={() => setMode('rank')} className="gloss relative flex flex-col items-start gap-2 overflow-hidden rounded-3xl bg-gradient-to-br from-[#c77dff] to-[#5b1fd6] p-6 text-left sm:col-span-2">
               <span className="text-6xl">🏆</span>
               <span className="text-outline font-display text-3xl">랭크전</span>

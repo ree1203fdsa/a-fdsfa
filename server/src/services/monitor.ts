@@ -192,6 +192,7 @@ export function startMonitor() {
     if (d === lastDay) return
     lastDay = d
     void anniversaries().catch((e) => console.error('[anniversary]', e))
+    void import('../routes/guilds.ts').then((g) => g.closeGuildWar()).catch((e) => console.error('[guild war]', e))
   }, 15 * 60_000)
 }
 function recordProcessError(e: unknown) {

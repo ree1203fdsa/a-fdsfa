@@ -1,3 +1,4 @@
+import { toast } from '@/stores/toast'
 import { Canvas } from '@react-three/fiber'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -5,7 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import type { BattleEvent, BattleInit, BattleResult, BattleSnapshot } from '@shared/battle'
 import { mapForInit } from '@shared/maps'
 import { Button, cx, ErrorBox, Loading } from '@/components/ui'
-import { api } from '@/lib/api'
+import { api, errorMessage } from '@/lib/api'
 import { battleMode } from '@/lib/native'
 import { useAuth } from '@/stores/auth'
 import { battleEvents, useBattle } from '@/stores/battle'
@@ -27,7 +28,9 @@ export default function ReplayPage() {
   const nav = useNavigate()
   const me = useAuth((s) => s.user?.id)
   const quality = useAuth((s) => s.user?.settings.quality ?? 'medium')
-  const q = useQuery({ queryKey: ['replay', id], queryFn: () => api.get<ReplayData>(`/replays/${id}`), staleTime: Infinity })
+  const hl = new URLSearchParams(location.search).get('h')
+  const q = useQuery({ queryKey: ['replay', id, hl], queryFn: () => api.get<ReplayData & { highlight?: { title: string; author: string; views: number } }>(hl ? `/highlights/${hl}` : `/replays/${id}`), staleTime: Infinity })
+  const [share, setShare] = useState<{ id: number; link: string } | null>(null)
   const [follow, setFollow] = useState<string | null>(null)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
@@ -119,7 +122,7 @@ export default function ReplayPage() {
       />
 
       <div className="safe-pt pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 px-2" style={{ ['--pt' as string]: '0.5rem' }}>
-        <span className="rounded-xl bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold">📺 리플레이 · {map.emoji} {map.name}{data.init.rule === 'paint' ? ' · 🖌️ 땅따먹기' : ''}</span>
+        <span className="rounded-xl bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold">{q.data?.highlight ? `✂️ ${q.data.highlight.title} · ${q.data.highlight.author} · 👀${q.data.highlight.views}` : '📺 리플레이'} · {map.emoji} {map.name}{data.init.rule === 'paint' ? ' · 🖌️ 땅따먹기' : ''}</span>
         <span className="rounded-xl bg-[#141a3a]/85 px-3 py-1.5 font-display text-xl"><span className="text-[#ff6b7c]">{snap?.score.RED ?? 0}</span> : <span className="text-[#5cb6ff]">{snap?.score.BLUE ?? 0}</span></span>
         <button className="pointer-events-auto rounded-xl border border-white/15 bg-[#141a3a]/85 px-3 py-1.5 text-sm font-bold" onClick={() => nav(-1)}>나가기</button>
       </div>
@@ -136,10 +139,29 @@ export default function ReplayPage() {
           <button onClick={() => { if (pos >= end) seek(0); setPlaying((v) => !v) }} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#ffd23f] text-xl text-[#141a3a]">{playing ? '⏸' : '▶'}</button>
           <input type="range" min={0} max={end} value={pos} onChange={(e) => seek(Number(e.target.value))} className="min-w-0 flex-1 accent-[#ffd23f]" />
           <span className="w-20 shrink-0 text-right font-num text-xs">{fmt(pos)} / {fmt(end)}</span>
+          {!hl && <button onClick={async () => { const title = prompt('하이라이트 제목', '멋진 장면!'); if (!title) return; try { const r = await api.post<{ id: number }>('/highlights', { matchId: Number(id), startMs: Math.max(0, Math.round(pos) - 5000), seconds: 15, title }); const link = `${location.origin}/replay/${id}?h=${r.id}`; setShare({ id: r.id, link }); void navigator.clipboard?.writeText(link).catch(() => {}) } catch (e) { toast.error(errorMessage(e)) } }} className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold" title="지금 장면 앞뒤 15초">✂️ 하이라이트</button>}
           {[0.5, 1, 2].map((s) => (
             <button key={s} onClick={() => setSpeed(s)} className={cx('rounded-lg px-2 py-1 text-xs font-bold', speed === s ? 'bg-[#ffd23f] text-[#141a3a]' : 'bg-white/10')}>{s}x</button>
           ))}
         </div>
+      </div>
+      {share && <ShareBox link={share.link} onClose={() => setShare(null)} />}
+    </div>
+  )
+}
+
+/** 하이라이트 공유: copy the link or send it to a friend. */
+function ShareBox({ link, onClose }: { link: string; onClose: () => void }) {
+  const friends = useQuery({ queryKey: ['friends'], queryFn: () => api.get<{ friends: { id: number; nickname: string }[] }>('/friends') })
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="panel cut-lg w-full max-w-sm space-y-3 p-5">
+        <p className="font-display text-xl">✂️ 하이라이트를 만들었어요!</p>
+        <p className="break-all rounded-lg bg-black/30 p-2 font-mono text-xs">{link}</p>
+        <Button size="sm" className="w-full" onClick={() => { void navigator.clipboard?.writeText(link); toast.success('링크를 복사했어요') }}>📋 링크 복사</Button>
+        <p className="text-xs text-dim">친구에게 보내기</p>
+        <div className="max-h-48 space-y-1 overflow-y-auto">{friends.data?.friends.map((f) => <button key={f.id} onClick={async () => { try { await api.post(`/dm/${f.id}`, { text: `✂️ 내 하이라이트 봐 줘! ${link}` }); toast.success(`${f.nickname}에게 보냈어요`) } catch (e) { toast.error(errorMessage(e)) } }} className="block w-full rounded-lg bg-white/5 px-3 py-1.5 text-left text-sm hover:bg-white/10">💬 {f.nickname}</button>)}{!friends.data?.friends.length && <p className="text-xs text-dim">친구가 없어요.</p>}</div>
+        <Button size="sm" variant="secondary" className="w-full" onClick={onClose}>닫기</Button>
       </div>
     </div>
   )

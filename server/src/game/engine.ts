@@ -80,6 +80,7 @@ export class Battle {
   rule: BattleRule = 'team'
   practice = false
   mutator: string | null = null
+  story: number | null = null
   ranked: 'pvp' | 'bot' | null = null
   /** 무기 밸런스·AI (the live settings, or the preview ones for test battles) */
   tuning!: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> }

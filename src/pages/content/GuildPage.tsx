@@ -63,7 +63,7 @@ export default function GuildPage() {
 function NoGuild({ data }: { data: ListData }) {
   const qc = useQueryClient()
   const coins = useAuth((s) => s.user?.coins ?? 0)
-  const [tab, setTab] = useState<'list' | 'create' | 'ranking'>('list')
+  const [tab, setTab] = useState<'list' | 'create' | 'ranking' | 'war'>('list')
   const [q, setQ] = useState('')
   const [form, setForm] = useState({ name: '', emblem: data.emblems[0], color: data.colors[5], description: '' })
   const [busy, setBusy] = useState(false)
@@ -99,7 +99,8 @@ function NoGuild({ data }: { data: ListData }) {
         <span className="text-4xl">🛡️</span>
         <p className="text-sm text-dim">길드에 들어가면 길드원끼리 채팅하고, 모두의 전투 점수를 모아 길드 랭킹에 도전해요. 길드는 최대 {data.max}명이에요.</p>
       </div>
-      <Tabs value={tab} onChange={setTab} items={[{ value: 'list', label: '🔍 길드 찾기' }, { value: 'create', label: '➕ 길드 만들기' }, { value: 'ranking', label: '🏆 길드 랭킹' }]} />
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'list', label: '🔍 길드 찾기' }, { value: 'create', label: '➕ 길드 만들기' }, { value: 'ranking', label: '🏆 길드 랭킹' }, { value: 'war', label: '⚔️ 길드전' }]} />
+      {tab === 'war' && <GuildWar />}
       {tab === 'list' && (
         <>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="길드 이름으로 찾기" className="h-12 w-full rounded-2xl border border-white/15 bg-[#0b0f24]/70 px-4 outline-none focus:border-[#4fb8ff]" />
@@ -162,7 +163,7 @@ function MyGuildView({ g }: { g: MyGuild }) {
   const qc = useQueryClient()
   const nav = useNavigate()
   const myId = useAuth((s) => s.user?.id)
-  const [tab, setTab] = useState<'chat' | 'members' | 'ranking'>('chat')
+  const [tab, setTab] = useState<'chat' | 'members' | 'ranking' | 'war'>('chat')
   const [text, setText] = useState('')
   const [leave, setLeave] = useState(false)
   const [desc, setDesc] = useState<string | null>(null)
@@ -207,7 +208,8 @@ function MyGuildView({ g }: { g: MyGuild }) {
         </div>
       </div>
 
-      <Tabs value={tab} onChange={setTab} items={[{ value: 'chat', label: '💬 길드 채팅' }, { value: 'members', label: `👥 길드원 ${g.members.length}` }, { value: 'ranking', label: '🏆 길드 랭킹' }]} />
+      <Tabs value={tab} onChange={setTab} items={[{ value: 'chat', label: '💬 길드 채팅' }, { value: 'members', label: `👥 길드원 ${g.members.length}` }, { value: 'ranking', label: '🏆 길드 랭킹' }, { value: 'war', label: '⚔️ 길드전' }]} />
+      {tab === 'war' && <GuildWar highlight={g.id} />}
 
       {tab === 'chat' && (
         <div className="panel cut-lg flex h-[55vh] flex-col p-3">
@@ -267,6 +269,33 @@ function MyGuildView({ g }: { g: MyGuild }) {
         onCancel={() => setDesc(null)}
         onConfirm={() => { const d = desc ?? ''; setDesc(null); void run(() => api.patch('/guilds/mine', { description: d }), '소개를 바꿨어요.') }}
       />
+    </div>
+  )
+}
+
+/** 길드전: this week's standings. */
+function GuildWar({ highlight }: { highlight?: number }) {
+  const q = useQuery({ queryKey: ['guild-war'], queryFn: () => api.get<{ week: string; endsAt: string; standings: { rank: number; id: number; name: string; emblem: string; color: string; trophies: number; points: number; wins: number; games: number }[]; mine: { rank: number; points: number } | null; prizes: { coins: number; gems: number }[] }>('/guilds/war'), refetchInterval: 30_000 })
+  if (q.isLoading) return <Loading />
+  if (!q.data) return null
+  const d = q.data
+  const left = Math.max(0, Math.ceil((Date.parse(d.endsAt) - Date.now()) / 86_400_000))
+  return (
+    <div className="space-y-3">
+      <div className="panel cut-md p-3 text-sm">
+        <p className="font-display text-lg">⚔️ 이번 주 길드전 · {left}일 남음</p>
+        <p className="text-xs text-dim">길드원이 전투에서 이기면 3점, 비기면 1점. 월요일에 1~3위 길드의 모든 길드원이 보상을 받아요: {d.prizes.map((p, i) => `${i + 1}위 🪙${p.coins} 💎${p.gems}`).join(' · ')} (1위 길드는 우승 깃발 🚩)</p>
+        {d.mine && <p className="mt-1 font-bold text-[#ffd23f]">우리 길드: {d.mine.rank}위 · {d.mine.points}점</p>}
+      </div>
+      {!d.standings.length ? <Empty icon="⚔️" title="아직 점수를 낸 길드가 없어요">전투에서 이겨서 첫 점수를 올려 보세요!</Empty> : d.standings.map((g) => (
+        <div key={g.id} className={cx('panel cut-md flex items-center gap-3 p-2.5', g.id === highlight && '!border-[#ffd23f]')}>
+          <span className={cx('w-8 text-center font-display text-xl', g.rank <= 3 && 'text-[#ffd23f]')}>{g.rank <= 3 ? ['🥇', '🥈', '🥉'][g.rank - 1] : g.rank}</span>
+          <Emblem emblem={g.emblem} color={g.color} />
+          <p className="min-w-0 flex-1 truncate font-display">{g.name} {g.trophies > 0 && <span className="text-sm">{'🚩'.repeat(Math.min(5, g.trophies))}</span>}</p>
+          <span className="text-xs text-dim">승 {g.wins}/{g.games}</span>
+          <span className="font-num font-bold">{g.points}점</span>
+        </div>
+      ))}
     </div>
   )
 }

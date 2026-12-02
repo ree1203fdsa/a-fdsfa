@@ -11,7 +11,7 @@ import { mapsRouter } from './maps.ts'
 import { emailMeRouter } from './email.ts'
 import { guildsRouter } from './guilds.ts'
 import { seasonRouter } from './season.ts'
-import { replaysRouter } from './replays.ts'
+import { highlightsRouter, replaysRouter } from './replays.ts'
 import { minigamesRouter } from './minigames.ts'
 import { Router } from 'express'
 import { startOfKstMonth, nextKstMidnight } from '../../../shared/progression.ts'
@@ -45,6 +45,7 @@ apiRouter.use('/guilds', guildsRouter)
 apiRouter.use('/maps', mapsRouter)
 apiRouter.use('/season', seasonRouter)
 apiRouter.use('/replays', replaysRouter)
+apiRouter.use('/highlights', highlightsRouter)
 apiRouter.use('/minigames', minigamesRouter)
 apiRouter.use('/', publicExtrasRouter)
 apiRouter.use('/messages', messagesRouter)
@@ -56,6 +57,10 @@ apiRouter.get('/rank', async (req, res) => {
   const top = await prisma.user.findMany({ where: { deletedAt: null, rankGames: { gt: 0 } }, orderBy: { rankPoints: 'desc' }, take: 50, select: { id: true, nickname: true, level: true, rankPoints: true, rankGames: true } })
   const above = await prisma.user.count({ where: { deletedAt: null, rankGames: { gt: 0 }, rankPoints: { gt: me.rankPoints } } })
   res.json({ me: { ...me, place: me.rankGames ? above + 1 : null }, top, waiting: rankQueueSize() })
+})
+apiRouter.get('/story', async (req, res) => {
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { storyCleared: true } })
+  res.json({ cleared: u.storyCleared })
 })
 apiRouter.get('/theme/today', (_req, res) => { res.json(todayTheme()) })
 apiRouter.use('/blocks', blocksRouter)

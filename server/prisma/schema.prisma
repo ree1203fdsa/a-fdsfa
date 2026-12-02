@@ -26,6 +26,8 @@ model User {
   rankGames        Int       @default(0)
   /// 칭호 (shown next to the name) and battle counters for achievements (JSON)
   title            String?
+  /// 스토리 모드: highest cleared stage
+  storyCleared     Int       @default(0)
   stats            String    @default("{}")
   /// 보석: second currency for premium items
   gems             Int       @default(0)
@@ -630,6 +632,8 @@ model Guild {
   description String         @default("")
   leaderId    Int
   joinOpen    Boolean        @default(true)
+  /// 길드전 우승 깃발 수
+  trophies    Int            @default(0)
   createdAt   DateTime       @default(now())
   members     GuildMember[]
   messages    GuildMessage[]
@@ -881,4 +885,16 @@ model DirectMessage {
 
   @@index([fromId, toId])
   @@index([toId, readAt])
+}
+
+/// 하이라이트: a short part of a replay anyone with the link can watch
+model Highlight {
+  id        Int      @id @default(autoincrement())
+  matchId   Int
+  userId    Int
+  startMs   Int
+  endMs     Int
+  title     String
+  views     Int      @default(0)
+  createdAt DateTime @default(now())
 }

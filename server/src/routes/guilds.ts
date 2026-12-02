@@ -1,10 +1,12 @@
+import { kstWeekKey } from '../../../shared/progression.ts'
+import { live, setLive } from '../services/config.ts'
 import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import { containsBanned, filterChat } from '../../../shared/text.ts'
 import { prisma } from '../db.ts'
 import { bad, conflict, forbidden, idParam, notFound, parse, rateLimit } from '../http.ts'
-import { changeCoins, notify } from '../services/economy.ts'
+import { changeCoins, changeGems, notify } from '../services/economy.ts'
 import { emitToUser } from '../services/hub.ts'
 import { isMuted } from '../realtime/moderation.ts'
 
@@ -195,3 +197,53 @@ guildsRouter.post('/chat', rateLimit('guild-chat', 20, 30_000), async (req, res)
   await pushToGuild(me.guildId, 'guild:chat', msg)
   res.json({ message: msg })
 })
+
+// ── 길드전: every week, members' battle results add up (win 3, draw 1). Top 3 guilds get rewards on Monday. ──
+const WEEK_MS = 7 * 86_400_000
+function weekRange(key: string) {
+  const start = new Date(Date.parse(key.slice(1) + 'T00:00:00+09:00'))
+  return { start, end: new Date(start.getTime() + WEEK_MS) }
+}
+export async function warStandings(key = kstWeekKey()) {
+  const { start, end } = weekRange(key)
+  const members = await prisma.guildMember.findMany({ select: { userId: true, guildId: true } })
+  const byUser = new Map(members.map((m) => [m.userId, m.guildId]))
+  const parts = await prisma.matchParticipant.findMany({ where: { userId: { in: [...byUser.keys()] }, validParticipation: true, createdAt: { gte: start, lt: end } }, select: { userId: true, result: true } })
+  const pts = new Map<number, { points: number; wins: number; games: number }>()
+  for (const p of parts) {
+    const g = byUser.get(p.userId!)
+    if (!g) continue
+    const row = pts.get(g) ?? { points: 0, wins: 0, games: 0 }
+    row.games++
+    if (p.result === 'WIN') { row.points += 3; row.wins++ } else if (p.result === 'DRAW') row.points += 1
+    pts.set(g, row)
+  }
+  const guilds = await prisma.guild.findMany({ where: { id: { in: [...pts.keys()] } }, select: { id: true, name: true, emblem: true, color: true, trophies: true } })
+  return guilds.map((g) => ({ ...g, ...pts.get(g.id)! })).sort((a, b) => b.points - a.points || b.wins - a.wins).map((g, i) => ({ rank: i + 1, ...g }))
+}
+guildsRouter.get('/war', async (req, res) => {
+  const key = kstWeekKey()
+  const standings = await warStandings(key)
+  const me = await prisma.guildMember.findUnique({ where: { userId: req.user!.id } })
+  res.json({ week: key, endsAt: weekRange(key).end, standings: standings.slice(0, 30), mine: me ? standings.find((s) => s.id === me.guildId) ?? null : null, prizes: WAR_PRIZES })
+})
+export const WAR_PRIZES = [{ coins: 1000, gems: 10 }, { coins: 600, gems: 5 }, { coins: 300, gems: 3 }]
+/** Called by the timer: rewards last week's top 3 guilds once. */
+export async function closeGuildWar() {
+  const last = kstWeekKey(new Date(Date.now() - WEEK_MS))
+  if (live.guildWarDone.includes(last)) return
+  const top = (await warStandings(last)).slice(0, 3)
+  for (const [i, g] of top.entries()) {
+    const prize = WAR_PRIZES[i]
+    const members = await prisma.guildMember.findMany({ where: { guildId: g.id }, select: { userId: true } })
+    for (const m of members) {
+      await prisma.$transaction(async (tx) => {
+        await tx.mail.create({ data: { userId: m.userId, type: 'REWARD', title: `⚔️ 길드전 ${i + 1}위 보상`, body: `${g.name} 길드가 지난주 길드전 ${i + 1}위를 했어요!`, coins: prize.coins } })
+        await changeGems(tx, m.userId, prize.gems)
+        await notify(tx, m.userId, 'GUILD', `⚔️ 길드전 ${i + 1}위!`, '우편함에서 보상을 받아 가세요.')
+      })
+    }
+    if (i === 0) await prisma.guild.update({ where: { id: g.id }, data: { trophies: { increment: 1 } } })
+  }
+  await setLive('guildWarDone', [...live.guildWarDone, last].slice(-20))
+}

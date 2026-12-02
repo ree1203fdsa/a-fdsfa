@@ -73,6 +73,8 @@ export interface BattleInit {
   practice?: boolean
   /** 랭크전 */
   ranked?: boolean
+  /** 스토리 모드 stage */
+  story?: number
   /** 주간 이벤트 규칙 */
   mutator?: string
   matchId: number

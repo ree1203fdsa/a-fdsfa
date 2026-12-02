@@ -122,6 +122,7 @@ const MessagesPage = lazy(() => import('@/pages/progress/MessagesPage'))
 const AchievementsPage = lazy(() => import('@/pages/progress/AchievementsPage'))
 const GalleryPage = lazy(() => import('@/pages/content/GalleryPage'))
 const DmPage = lazy(() => import('@/pages/friends/DmPage'))
+const StoryPage = lazy(() => import('@/pages/play/StoryPage'))
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
@@ -178,6 +179,7 @@ export default function App() {
         <Route path="/achievements" element={<RequireAuth><AchievementsPage /></RequireAuth>} />
         <Route path="/gallery" element={<RequireAuth><GalleryPage /></RequireAuth>} />
         <Route path="/dm/:id" element={<RequireAuth><DmPage /></RequireAuth>} />
+        <Route path="/story" element={<RequireAuth><StoryPage /></RequireAuth>} />
         <Route path="/replay/:id" element={<RequireAuth><ReplayPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
