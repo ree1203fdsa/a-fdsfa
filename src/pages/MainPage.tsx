@@ -441,7 +441,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const items: [string, string, string][] = [
     ['🏠', '로비', '/'], ['🎒', '무기 보관함', '/inventory'], ['🖌️', '무기 제작소', '/workshop'], ['🗺️', '맵 제작소', '/maps'], ['📦', '3D 무기 뷰어', '/viewer'], ['⚔️', '플레이', '/play'], ['🎮', '미니게임 월드', '/minigames'],
     ['👥', '친구', '/friends'], ['🛡️', '길드', '/guild'], ['🌈', '시즌 패스', '/season'], ['🏅', '업적·칭호', '/achievements'], ['🎯', '미션', '/missions'], ['📅', '출석 체크', '/attendance'], ['🏆', '랭킹', '/ranking'], ['📺', '리플레이', '/replays'],
-    ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
+    ['🖼️', '무기 갤러리', '/gallery'], ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
     ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['🎁', '쿠폰 입력', '/coupon'], ['📨', '운영팀 메시지', '/messages'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
   ]
   const features = useFeatures()

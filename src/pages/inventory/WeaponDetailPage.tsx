@@ -58,11 +58,14 @@ export default function WeaponDetailPage() {
       <ScreenHeader
         title={w.name}
         sub={`${info.nameEn} · #${w.id}`}
-        right={own && (
+        right={own && (<div className="flex gap-2">
+          <IconButton label={w.inGallery ? '갤러리에서 내리기' : '갤러리에 올리기'} onClick={() => act('gallery', () => api.patch(`/weapons/${w.id}`, { inGallery: !w.inGallery }), w.inGallery ? '갤러리에서 내렸어요.' : '무기 갤러리에 올렸어요! 다른 사람들이 좋아요를 누를 수 있어요.')}>
+            {w.inGallery ? '🖼️' : '📤'}
+          </IconButton>
           <IconButton label={w.favorite ? '즐겨찾기 해제' : '즐겨찾기'} onClick={() => act('fav', () => api.patch(`/weapons/${w.id}`, { favorite: !w.favorite }), w.favorite ? '즐겨찾기를 해제했어요.' : '즐겨찾기에 추가했어요.')}>
             {w.favorite ? '⭐' : '☆'}
           </IconButton>
-        )}
+        </div>)}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="relative min-h-[42vh] flex-1">

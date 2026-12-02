@@ -33,7 +33,7 @@ export function weaponView(w: Weapon, withStrokes = false) {
     id: w.id, userId: w.userId, name: w.name, type: w.type, paperId: w.paperId, previewPng: w.previewPng,
     modelParams: parseJson(w.modelParams, {}), toolsUsed: parseJson<string[]>(w.toolsUsed, []),
     stats: { attack: w.attack, speed: w.speed, area: w.area, range: w.range, weight: w.weight, defense: w.defense },
-    special: w.special, level: w.level, xp: w.xp, favorite: w.favorite, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
+    special: w.special, level: w.level, xp: w.xp, favorite: w.favorite, inGallery: w.inGallery, likes: w.likes, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
     ...(withStrokes ? { strokes: parseJson<Stroke[]>(w.strokes, []) } : {}),
   }
 }
@@ -191,7 +191,7 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
 
 weaponsRouter.patch('/:id', async (req, res) => {
   const id = parse(idParam, req.params.id)
-  const body = parse(z.object({ name: z.string().trim().optional(), favorite: z.boolean().optional(), modelParams: z.unknown().optional() }), req.body)
+  const body = parse(z.object({ name: z.string().trim().optional(), favorite: z.boolean().optional(), modelParams: z.unknown().optional(), inGallery: z.boolean().optional() }), req.body)
   const w = await prisma.weapon.findFirst({ where: { id, userId: req.user!.id, deletedAt: null } })
   if (!w) throw notFound('무기를 찾을 수 없어요.')
   if (body.name !== undefined) {
@@ -207,7 +207,7 @@ weaponsRouter.patch('/:id', async (req, res) => {
     const s = computeStats(w.type as WeaponType, features, p.thickness)
     statsUpdate = { attack: s.attack, speed: s.speed, area: s.area, range: s.range, weight: s.weight, defense: s.defense }
   }
-  const u = await prisma.weapon.update({ where: { id }, data: { name: body.name, favorite: body.favorite, modelParams, ...statsUpdate } })
+  const u = await prisma.weapon.update({ where: { id }, data: { name: body.name, favorite: body.favorite, inGallery: body.inGallery, modelParams, ...statsUpdate } })
   res.json({ weapon: weaponView(u) })
 })
 

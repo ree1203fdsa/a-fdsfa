@@ -159,6 +159,9 @@ model Weapon {
   xp          Int       @default(0)
   /// 그림 자동 검사: the local AI thinks this drawing may be inappropriate
   flagged     Boolean   @default(false)
+  /// 무기 갤러리
+  inGallery   Boolean   @default(false)
+  likes       Int       @default(0)
   flagReason  String?
   /// 오늘의 그림 주제로 만든 무기라면 그날의 날짜 (KST "2026-12-01")
   theme       String?
@@ -851,4 +854,14 @@ model UserAchievement {
   unlockedAt DateTime @default(now())
 
   @@unique([userId, key])
+}
+
+model WeaponLike {
+  id        Int      @id @default(autoincrement())
+  weaponId  Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([weaponId, userId])
+  @@index([createdAt])
 }
