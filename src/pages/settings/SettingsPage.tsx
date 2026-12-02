@@ -1,3 +1,4 @@
+import { disablePush, enablePush, pushOn, pushSupported } from '@/lib/push'
 import { dailyReminderOn, isApp, setDailyReminder } from '@/lib/native'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -13,6 +14,7 @@ import { toast } from '@/stores/toast'
 type Tab = 'general' | 'controls' | 'privacy' | 'account'
 
 export default function SettingsPage() {
+  const [push, setPush] = useState(pushOn)
   const [daily, setDaily] = useState(dailyReminderOn)
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab) || 'general'
@@ -67,6 +69,7 @@ export default function SettingsPage() {
             />
             <Choice label="🌐 언어" value={s.language ?? 'ko'} onChange={(v) => v === 'ko' && update({ language: v })} options={[['ko', '한국어'], ['en', 'English (준비 중)']]} disabled={['en']} />
             <Toggle label="🔔 알림 받기" value={s.notifications ?? true} onChange={(v) => update({ notifications: v })} hint="끄면 게임 안 알림 팝업이 뜨지 않아요. (알림 목록에는 계속 쌓여요)" />
+            {pushSupported() && <Toggle label="📲 휴대폰·PC 알림 받기 (이 브라우저)" value={push} onChange={(v) => { void (async () => { if (v) { const r = await enablePush(); setPush(r.ok); if (r.ok) toast.success(r.message); else toast.error(r.message) } else { await disablePush(); setPush(false) } })() }} hint="친구 초대, 친구 요청, 보상, 운영팀 메시지를 게임을 닫아 둬도 알려 줘요." />}
             {isApp() && <Toggle label="⏰ 매일 저녁 7시 알림 (앱)" value={daily} onChange={(v) => { setDaily(v); void setDailyReminder(v).then((ok) => { if (v && !ok) toast.error('휴대폰 설정에서 컬러워즈 알림을 허용해 주세요.') }) }} hint="출석, 미션, 오늘의 그림 주제를 잊지 않게 휴대폰 알림으로 알려 줘요." />}
           </Section>
         )}

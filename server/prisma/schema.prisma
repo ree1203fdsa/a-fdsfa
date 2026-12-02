@@ -831,3 +831,12 @@ model NicknameHistory {
 
   @@index([userId])
 }
+
+/// 휴대폰·PC 알림 (web push token per device)
+model PushToken {
+  token     String   @id
+  userId    Int
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

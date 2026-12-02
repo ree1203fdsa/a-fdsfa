@@ -8,6 +8,7 @@ type Db = Tx | typeof prisma
 export async function notify(db: Db, userId: number, type: string, title: string, body = '', data: object = {}) {
   const n = await db.notification.create({ data: { userId, type, title, body, data: JSON.stringify(data) } })
   emitToUser(userId, 'notification', { id: n.id, type, title, body, data, createdAt: n.createdAt })
+  void import('./push.ts').then((p) => p.sendPush(userId, type, title, body)).catch(() => {})
   return n
 }
 

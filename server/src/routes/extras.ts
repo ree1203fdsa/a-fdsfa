@@ -1,3 +1,4 @@
+import { pushReady } from '../services/push.ts'
 import { requireFeature } from '../services/config.ts'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -54,6 +55,14 @@ publicExtrasRouter.post('/surveys/:id/answer', async (req, res) => {
   if (choice >= parseJson<string[]>(s.options, []).length) throw bad('없는 보기예요.')
   await prisma.surveyAnswer.upsert({ where: { surveyId_userId: { surveyId: id, userId: req.user!.id } }, create: { surveyId: id, userId: req.user!.id, choice }, update: {} })
   res.json({ ok: true })
+})
+
+/** 휴대폰·PC 알림: remember this device's push token */
+publicExtrasRouter.post('/push/token', async (req, res) => {
+  const { token, on } = parse(z.object({ token: z.string().min(20).max(400), on: z.boolean().default(true) }), req.body)
+  if (on) await prisma.pushToken.upsert({ where: { token }, create: { token, userId: req.user!.id }, update: { userId: req.user!.id } })
+  else await prisma.pushToken.deleteMany({ where: { token } })
+  res.json({ ok: true, serverReady: await pushReady() })
 })
 
 publicExtrasRouter.get('/patch-notes/latest', async (_req, res) => {
