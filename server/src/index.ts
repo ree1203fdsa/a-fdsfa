@@ -15,6 +15,7 @@ import { apiRouter } from './routes/index.ts'
 import { adminRouter } from './routes/admin.ts'
 import { setupRealtime } from './realtime/index.ts'
 import { startJobs } from './services/jobs.ts'
+import { startBackups } from './services/firebaseBackup.ts'
 import { startPhoneSync } from './routes/phone.ts'
 import { supportRouter } from './routes/content.ts'
 
@@ -96,6 +97,7 @@ const io = new Server(server, {
 setIo(io)
 setupRealtime(io)
 startJobs()
+startBackups()
 void loadPermissions()
 startPhoneSync()
 

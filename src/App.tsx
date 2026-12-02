@@ -99,6 +99,7 @@ const AdminGame = adminPage('AdminGame')
 const AdminReports = adminPage('AdminReports')
 const AdminMail = adminPage('AdminMail')
 const AdminServer = adminPage('AdminServer')
+const AdminSheets = lazy(() => import('@/pages/admin/SheetPage').then((m) => ({ default: m.AdminSheets })))
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
@@ -167,6 +168,7 @@ export default function App() {
           <Route path="reports" element={<AdminReports />} />
           <Route path="mail" element={<AdminMail />} />
           <Route path="server" element={<AdminServer />} />
+          <Route path="sheets" element={<AdminSheets />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,3 +1,5 @@
+import { sheetsRouter } from './sheets.ts'
+import { backupStatus } from '../services/firebaseBackup.ts'
 import type { Role } from '../../../shared/constants.ts'
 import { statSync } from 'node:fs'
 import os from 'node:os'
@@ -481,6 +483,8 @@ adminRouter.post('/mail', requirePerm('users.economy'), async (req, res) => {
 })
 
 // ── server status & logs ──
+adminRouter.use('/sheets', requirePerm('server'), sheetsRouter)
+
 adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
   let dbBytes = 0
   try {
@@ -493,6 +497,7 @@ adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
     memMb: Math.round(process.memoryUsage().rss / 1048576), load: os.loadavg(), freeMemMb: Math.round(os.freemem() / 1048576),
     dbMs: Date.now() - t, dbMb: Math.round((dbBytes / 1048576) * 10) / 10, sockets: socketCount(), online: onlineCount(),
     rooms: activeRooms().length, battles: activeBattles().length, ai: { model: VISION_MODEL, available: await aiAvailable() },
+    backup: backupStatus,
   })
 })
 

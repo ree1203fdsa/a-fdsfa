@@ -29,7 +29,7 @@ export function PracticePanel({ me }: { me: string }) {
   const recent = hits.current.reduce((s, h) => s + h.dmg, 0)
 
   return (
-    <div className="pointer-events-none absolute right-2 top-14 w-44 rounded-2xl border-2 border-[#12131c] bg-[#141a3a]/85 p-2.5 text-sm shadow-[0_3px_0_#12131c]">
+    <div className="pointer-events-none absolute right-2 top-[6.2rem] w-36 rounded-2xl text-xs sm:top-14 sm:w-44 sm:text-sm border-2 border-[#12131c] bg-[#141a3a]/85 p-2.5 shadow-[0_3px_0_#12131c]">
       <p className="mb-1 font-display text-base text-[#ffd23f]">🎯 연습장</p>
       <p className="flex justify-between"><span className="text-dim">방금 피해</span><b className="font-num">{last}</b></p>
       <p className="flex justify-between"><span className="text-dim">최고 피해</span><b className="font-num">{best}</b></p>

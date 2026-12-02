@@ -245,13 +245,13 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
   // ── 3D preview ──
   return (
     <div className="bg-arena flex h-[100dvh] flex-col overflow-hidden">
-      <header className="flex items-center gap-3 border-b border-white/10 bg-ink/40 px-3 py-2 backdrop-blur">
+      <header className="safe-pt flex items-center gap-2 border-b border-white/10 bg-ink/40 px-3 py-2 backdrop-blur sm:gap-3" style={{ ['--pt' as string]: '0.5rem' }}>
         <IconButton label="다시 그리기" onClick={onBack}>←</IconButton>
-        <h1 className="flex-1 font-display text-2xl">✨ 3D 무기 완성!</h1>
+        <h1 className="min-w-0 flex-1 truncate font-display text-xl sm:text-2xl">✨ 3D 무기 완성!</h1>
         {aiResult && <Pill className="bg-violet text-white">🤖 로컬 AI 분석</Pill>}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative min-h-[45vh] flex-1">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-visible">
+        <div className="relative h-[45vh] shrink-0 lg:h-auto lg:min-h-[45vh] lg:flex-1 lg:shrink">
           <WeaponView strokes={strokes} paperId={paperId} type={type} params={params} onBuilt={onBuilt} className="absolute inset-0" />
           <p className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-dim">드래그해서 돌려 보고, 휠이나 두 손가락으로 확대해 보세요</p>
         </div>
@@ -288,7 +288,7 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
             </div>
           </details>
           <div className="mt-auto space-y-2 pt-2">
-            <Button size="lg" className="w-full" loading={saving} disabled={!built} onClick={save}>🎒 보관함에 추가</Button>
+            <div className="hidden lg:block"><Button size="lg" className="w-full" loading={saving} disabled={!built} onClick={save}>🎒 보관함에 추가</Button></div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={onBack}>✏️ 다시 그리기</Button>
               <Button variant="blue" disabled={!built} onClick={savePhone}>📱 휴대폰에 저장</Button>
@@ -296,6 +296,10 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
             <PhoneSaveHint path="/inventory" />
           </div>
         </aside>
+      </div>
+      {/* phones: saving always stays in reach at the bottom */}
+      <div className="safe-pb shrink-0 border-t border-white/10 bg-ink/85 px-3 pt-2 backdrop-blur lg:hidden" style={{ ['--pb' as string]: '0.5rem' }}>
+        <Button size="lg" className="w-full" loading={saving} disabled={!built} onClick={save}>🎒 보관함에 추가</Button>
       </div>
 
       <Modal open={saved !== null} onClose={() => {}} title="🎉 무기를 보관함에 넣었어요!">

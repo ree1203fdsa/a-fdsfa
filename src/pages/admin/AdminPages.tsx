@@ -631,7 +631,7 @@ export function AdminMail() {
 // ── server status, logs, staff ──
 export function AdminServer() {
   const me = useMe()
-  const s = useQuery({ queryKey: ['admin', 'server'], queryFn: () => api.get<{ uptimeSec: number; node: string; platform: string; memMb: number; freeMemMb: number; dbMs: number; dbMb: number; sockets: number; online: number; rooms: number; battles: number; ai: { model: string; available: boolean } }>('/admin/server'), refetchInterval: 10_000 })
+  const s = useQuery({ queryKey: ['admin', 'server'], queryFn: () => api.get<{ uptimeSec: number; node: string; platform: string; memMb: number; freeMemMb: number; dbMs: number; dbMb: number; sockets: number; online: number; rooms: number; battles: number; ai: { model: string; available: boolean }; backup?: { at: string | null; ok: boolean; message: string } }>('/admin/server'), refetchInterval: 10_000 })
   const logs = useQuery({ queryKey: ['admin', 'logs'], queryFn: () => api.get<{ id: number; admin: string; action: string; targetType: string | null; targetId: string | null; detail: string; createdAt: string }[]>('/admin/logs'), enabled: can(me, 'logs') })
   const staff = useQuery({ queryKey: ['admin', 'staff'], queryFn: () => api.get<UserRow[]>('/admin/staff'), enabled: can(me, 'users.role') })
   return (
@@ -647,6 +647,7 @@ export function AdminServer() {
             <Stat icon="🏠" label="방 / 전투" value={`${s.data.rooms} / ${s.data.battles}`} />
             <Stat icon="🤖" label={`로컬 AI (${s.data.ai.model})`} value={s.data.ai.available ? '정상' : '꺼짐'} />
             <Stat icon="🧩" label="Node / OS" value={s.data.node} />
+            {s.data.backup && <Stat icon="☁️" label={`Firebase 백업${s.data.backup.at ? ` · ${new Date(s.data.backup.at).toLocaleString('ko-KR')}` : ''}`} value={s.data.backup.ok ? '정상' : s.data.backup.message} />}
           </div>
         )}
       </Section>

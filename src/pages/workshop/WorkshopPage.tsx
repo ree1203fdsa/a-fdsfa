@@ -241,17 +241,17 @@ export default function WorkshopPage() {
 
   return (
     <div className="bg-arena flex h-[100dvh] flex-col overflow-hidden">
-      <header className="flex items-center gap-3 border-b border-white/10 bg-ink/40 px-3 py-2 backdrop-blur">
+      <header className="safe-pt flex items-center gap-2 border-b border-white/10 bg-ink/40 px-3 py-2 backdrop-blur sm:gap-3" style={{ ['--pt' as string]: '0.5rem' }}>
         <IconButton label="로비로" onClick={() => nav('/')}>←</IconButton>
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl leading-tight">🖌️ 무기 제작소</h1>
+          <h1 className="truncate whitespace-nowrap font-display text-xl leading-tight sm:text-2xl">🖌️ 무기 제작소</h1>
           <p className="truncate text-xs text-dim"><span className="font-bold text-[#ffd23f]">{themeOf().emoji} 오늘의 주제: {themeOf().word}</span> · {themeOf().hint}</p>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => setShowDrafts(true)}>📂 불러오기</Button>
-        <Button size="sm" variant="secondary" loading={savingDraft} onClick={saveDraft}>💾 그림 저장</Button>
+        <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setShowDrafts(true)} aria-label="불러오기">📂<span className="hidden sm:inline"> 불러오기</span></Button>
+        <Button size="sm" variant="secondary" className="shrink-0" loading={savingDraft} onClick={saveDraft} aria-label="그림 저장">💾<span className="hidden sm:inline"> 그림 저장</span></Button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-visible">
         {/* ── tools ── */}
         <aside className="order-2 flex shrink-0 flex-col gap-3 overflow-y-auto border-white/10 bg-ink/30 p-3 scrollbar-thin lg:order-1 lg:w-64 lg:border-r">
           <section>
@@ -318,7 +318,7 @@ export default function WorkshopPage() {
         </aside>
 
         {/* ── paper ── */}
-        <main className="relative order-1 min-h-[52vh] flex-1 lg:order-2 lg:min-h-0">
+        <main className="relative order-1 min-h-[52vh] shrink-0 flex-1 lg:order-2 lg:min-h-0 lg:shrink">
           <DrawingCanvas
             strokes={strokes} paperId={paperId} tool={tool} color={color} width={width}
             panMode={panMode} view={view} onView={setView} onStroke={addStroke}
@@ -375,11 +375,16 @@ export default function WorkshopPage() {
               })}
             </div>
           </section>
-          <div className="mt-auto space-y-2 pt-2">
+          <div className="mt-auto hidden space-y-2 pt-2 lg:block">
             <Button size="lg" className="w-full" onClick={startConvert}>🪄 3D로 변환</Button>
             <Button variant="secondary" className="w-full" onClick={() => nav('/inventory')}>🎒 보관함으로 이동</Button>
           </div>
         </aside>
+      </div>
+      {/* phones: the main action always stays in reach at the bottom */}
+      <div className="safe-pb flex shrink-0 gap-2 border-t border-white/10 bg-ink/85 px-3 pt-2 backdrop-blur lg:hidden" style={{ ['--pb' as string]: '0.5rem' }}>
+        <Button variant="secondary" className="shrink-0" onClick={() => nav('/inventory')} aria-label="보관함으로 이동">🎒</Button>
+        <Button size="lg" className="flex-1" onClick={startConvert}>🪄 3D로 변환</Button>
       </div>
 
       <Confirm

@@ -25,6 +25,7 @@ const NAV: [string, string, string, string][] = [
   ['/admin/reports', '🚨', '신고·문의 관리', 'reports'],
   ['/admin/mail', '📮', '우편 보내기', 'users.economy'],
   ['/admin/server', '🖥️', '서버 상태·기록', 'server'],
+  ['/admin/sheets', '📗', '데이터 시트', 'server'],
 ]
 
 export function AdminLayout() {

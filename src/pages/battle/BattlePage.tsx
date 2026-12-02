@@ -92,6 +92,9 @@ function BattleView({ init }: { init: BattleInit }) {
 }
 
 function Hud({ init }: { init: BattleInit }) {
+  const touchUi = isTouch()
+  // narrow (portrait phone): the top row is only as wide as the scoreboard, so cards and buttons move below it
+  const narrow = window.innerWidth < 640
   const snap = useBattle((s) => s.latest)
   const countdown = useBattle((s) => s.countdown)
   const [feed, setFeed] = useState<{ id: number; from: BattlePlayerInfo | undefined; to: BattlePlayerInfo | undefined }[]>([])
@@ -191,17 +194,17 @@ function Hud({ init }: { init: BattleInit }) {
       </div>
 
       {/* ── team cards ── */}
-      <div className="absolute left-2 top-2 space-y-1.5">
+      <div className={cx('absolute left-2', narrow ? 'top-[6.2rem]' : 'top-2', touchUi ? 'space-y-1' : 'space-y-1.5')}>
         {init.players.map((p) => {
           const s = snap?.players.find((x) => x.id === p.id)
           const dead = s && !s.alive
           return (
-            <div key={p.id} className={cx('flex w-44 items-center gap-2 rounded-xl border-2 bg-[#141a3a]/85 px-2 py-1 shadow-md', p.team === 'RED' ? 'border-[#ff3b4e]/70' : 'border-[#4fb8ff]/70', dead && 'opacity-45 grayscale')}>
-              <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg text-sm', p.team === 'RED' ? 'bg-[#ff3b4e]' : 'bg-[#2e86ff]')}>
+            <div key={p.id} className={cx('flex items-center gap-2 rounded-xl border-2 bg-[#141a3a]/85 shadow-md', touchUi ? 'w-[7.5rem] px-1.5 py-0.5' : 'w-44 px-2 py-1', p.team === 'RED' ? 'border-[#ff3b4e]/70' : 'border-[#4fb8ff]/70', dead && 'opacity-45 grayscale')}>
+              <span className={cx('grid shrink-0 place-items-center rounded-lg', touchUi ? 'size-5 text-[11px]' : 'size-7 text-sm', p.team === 'RED' ? 'bg-[#ff3b4e]' : 'bg-[#2e86ff]')}>
                 {dead ? '💀' : WEAPON_INFO[p.weapon.type].emoji}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold">{p.staff && '🛡️'}{p.id === meId ? '나' : p.name}{spectator && p.id === init.you && ' 👀'}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
+                <p className={cx('truncate font-bold', touchUi ? 'text-[10px]' : 'text-xs')}>{p.staff && '🛡️'}{p.id === meId ? '나' : p.name}{spectator && p.id === init.you && ' 👀'}{p.bot && <span className="ml-1 text-[10px] text-white/60">AI</span>}</p>
                 <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/60">
                   <div className={cx('h-full rounded-full transition-[width]', p.team === 'RED' ? 'bg-gradient-to-r from-[#ff3b4e] to-[#ff8a96]' : 'bg-gradient-to-r from-[#2e86ff] to-[#8fd3ff]')} style={{ width: `${s?.hp ?? 100}%` }} />
                 </div>
@@ -251,7 +254,18 @@ function Hud({ init }: { init: BattleInit }) {
       )}
 
       {/* ── bottom: my status ── */}
-      {!spectator && <div className="absolute bottom-3 left-1/2 w-[min(30rem,64vw)] -translate-x-1/2">
+      {!spectator && touchUi && (
+        <div className="absolute left-1/2 top-[3.6rem] w-[min(15rem,34vw)] -translate-x-1/2 space-y-1">
+          <div className="relative h-4 overflow-hidden rounded-lg border-2 border-[#12131c] bg-[#2a1a22]">
+            <div className={cx('h-full transition-[width]', hp > 50 ? 'bg-gradient-to-b from-[#7dff9a] to-[#2fbf55]' : hp > 25 ? 'bg-gradient-to-b from-[#ffe27a] to-[#f5a400]' : 'bg-gradient-to-b from-[#ff8a96] to-[#e0203a]')} style={{ width: `${hp}%` }} />
+            <span className="absolute inset-0 grid place-items-center font-num text-[11px] font-bold leading-none" style={{ textShadow: '0 1px 2px #000' }}>{info.emoji} {hp}{ranged && meSnap && meSnap.mag > 0 ? ` · ${meSnap.reload > 0 ? '재장전' : `🔹${meSnap.ammo}`}` : ''}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full border border-[#12131c] bg-[#1a1440]">
+            <div className={cx('h-full', sp >= 100 ? 'animate-pulse bg-[#ffd23f]' : 'bg-gradient-to-r from-[#7b5cff] to-[#c9a6ff]')} style={{ width: `${sp}%` }} />
+          </div>
+        </div>
+      )}
+      {!spectator && !touchUi && <div className="absolute bottom-3 left-1/2 w-[min(30rem,64vw)] -translate-x-1/2">
         <div className="flex items-end gap-2">
           <div className="grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-3xl shadow-[0_4px_0_#12131c]">{info.emoji}</div>
           <div className="min-w-0 flex-1 space-y-1">
@@ -280,7 +294,7 @@ function Hud({ init }: { init: BattleInit }) {
       </div>}
 
       {/* ── emotes ── */}
-      {!spectator && <div className="pointer-events-auto absolute bottom-28 right-3 flex flex-col items-end gap-2 sm:bottom-6">
+      {!spectator && <div className={cx('pointer-events-auto absolute flex items-end gap-2', touchUi ? (narrow ? 'right-2 top-12 flex-col-reverse' : 'right-[5.5rem] top-2 flex-col-reverse') : 'bottom-28 right-3 flex-col sm:bottom-6')}>
         {emotes && (
           <div className="grid animate-pop-in grid-cols-5 gap-1.5 rounded-2xl border-2 border-[#4fb8ff]/60 bg-[#141a3a]/90 p-2 shadow-lg">
             {EMOTES.map((em, i) => (
@@ -288,7 +302,7 @@ function Hud({ init }: { init: BattleInit }) {
             ))}
           </div>
         )}
-        <button onClick={() => setEmotes((v) => !v)} className="grid size-12 place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] text-2xl shadow-[0_3px_0_#12131c] active:translate-y-0.5" aria-label="감정 표현 (T)">😊</button>
+        <button onClick={() => setEmotes((v) => !v)} className={cx('grid place-items-center rounded-2xl border-2 border-[#12131c] bg-gradient-to-b from-[#ffd23f] to-[#f5a400] shadow-[0_3px_0_#12131c] active:translate-y-0.5', touchUi ? 'size-9 text-lg' : 'size-12 text-2xl')} aria-label="감정 표현 (T)">😊</button>
       </div>}
 
       {myInfo.staff && <div className="absolute left-1/2 top-16 -translate-x-1/2 rounded-lg bg-red/80 px-3 py-1 text-xs font-bold">🛡️ 관리자 시험 모드 · 무적 · 특수 기술 무한 · 보상·기록 없음</div>}
@@ -323,7 +337,7 @@ function PcHint() {
   }, [])
   if (!show) return null
   return (
-    <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-black/55 px-4 py-2 text-center text-xs text-white">
+    <div className="pointer-events-none absolute bottom-24 left-1/2 w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-black/55 px-4 py-2 text-center text-xs text-white">
       화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · T 감정 표현 · Esc 마우스 풀기
     </div>
   )
@@ -412,10 +426,16 @@ function TouchControls({ ctl, cam }: { ctl: React.RefObject<ControlState>; cam: 
 function PortraitWarning() {
   const [portrait, setPortrait] = useState(false)
   useEffect(() => {
-    const check = () => setPortrait(isTouch() && window.innerHeight > window.innerWidth)
+    let hide: ReturnType<typeof setTimeout> | undefined
+    const check = () => {
+      const p = isTouch() && window.innerHeight > window.innerWidth
+      setPortrait(p)
+      clearTimeout(hide)
+      if (p) hide = setTimeout(() => setPortrait(false), 3500)
+    }
     check()
     window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
+    return () => { window.removeEventListener('resize', check); clearTimeout(hide) }
   }, [])
   if (!portrait) return null
   return (
