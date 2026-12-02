@@ -79,6 +79,7 @@ export class Battle {
   ended = false
   rule: BattleRule = 'team'
   practice = false
+  mutator: string | null = null
   ranked: 'pvp' | 'bot' | null = null
   /** 무기 밸런스·AI (the live settings, or the preview ones for test battles) */
   tuning!: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> }
@@ -93,26 +94,29 @@ export class Battle {
   private timer: ReturnType<typeof setInterval> | null = null
   private hooks: BattleHooks
 
-  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef; rule?: BattleRule; tuning?: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> } }) {
+  constructor(opts: { matchId: number; mode: 'AI' | 'FRIEND'; mapId: string; durationSec: number; difficulty: AiDifficulty | null; players: BattlePlayerInfo[]; hooks: BattleHooks; map?: MapDef; rule?: BattleRule; mutator?: string; tuning?: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> } }) {
     this.matchId = opts.matchId
     this.mode = opts.mode
     this.map = opts.map ?? MAPS[opts.mapId] ?? MAPS.arena
     this.durationSec = opts.durationSec
     this.difficulty = opts.difficulty
     this.hooks = opts.hooks
+    this.mutator = opts.mutator ?? null
     this.tuning = opts.tuning ?? { balance: live.balance, ai: live.ai as Record<string, Record<string, number>> }
     this.rule = opts.rule ?? 'team'
     this.paint = new Uint8Array(PAINT_GRID * PAINT_GRID)
     const spawnIdx = { RED: 0, BLUE: 0 }
     // 보스 레이드: the boss gets more health for every player it faces
     const heroes = opts.players.filter((p) => !p.boss && p.team === 'RED').length
-    const maxHpFor = (p: BattlePlayerInfo) => (p.boss ? MAX_HP * (4 + heroes * 3) : MAX_HP)
+    const maxHpFor = (p: BattlePlayerInfo) => (p.boss ? MAX_HP * (4 + heroes * 3) : opts.mutator === 'giant' ? MAX_HP * 2 : MAX_HP)
     this.fighters = opts.players.map((p) => {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
       const prof = combatProfile(p.weapon.type, p.weapon.stats, specialBonus(toolsUsed(p.weapon.strokes)))
       // 무기 밸런스 (관리자 설정): damage / speed multipliers per weapon type
       const bal = this.tuning.balance[p.weapon.type]
       if (bal) { prof.damage *= bal.damage ?? 1; prof.moveMul *= bal.speed ?? 1; prof.cooldown /= bal.speed ?? 1 }
+      if (opts.mutator === 'speed') { prof.moveMul *= 1.4; prof.cooldown /= 1.4 }
+      if (opts.mutator === 'tiny') prof.moveMul *= 1.2
       return {
         info: p, id: p.id, team: p.team, type: p.weapon.type, prof, special: specialOf(p.weapon.type),
         // yaw 0 faces -Z: RED starts at +Z looking toward BLUE, and vice versa.
@@ -239,6 +243,8 @@ export class Battle {
       for (const f of this.fighters) {
         // walking paints the floor; knocked-out players come back after 3 seconds
         if (f.alive && f.y < 0.4) this.paintAt(f.x, f.z, 1.25, f.team)
+        // 펫 splashes paint around its owner every 5 seconds
+        if (f.alive && this.ticks % (5 * TICK_HZ) === 0 && f.info.look.some((l) => l.slot === 'pet')) { this.paintAt(f.x + 1, f.z + 1, 1.8, f.team); this.events.push({ e: 'special', who: f.id, kind: 'paint_bomb', x: f.x + 1, z: f.z + 1, r: 1.8 }) }
         if (!f.alive && f.respawnAt && this.time >= f.respawnAt) this.respawn(f)
       }
     }
@@ -315,7 +321,7 @@ export class Battle {
       f.vz += (tz - f.vz) * Math.min(1, fr)
     }
     if (!stunned && inp.jump && !prev.jump && f.y <= 0.001) f.vy = JUMP_VELOCITY
-    f.vy -= GRAVITY * DT
+    f.vy -= GRAVITY * DT * (this.mutator === 'lowgrav' ? 0.4 : 1)
     f.y = Math.max(0, f.y + f.vy * DT)
     if (f.y === 0 && f.vy < 0) f.vy = 0
     ;[f.x, f.z] = resolveCollisions(this.map, f.x + f.vx * DT, f.z + f.vz * DT, PLAYER_RADIUS, f.y)

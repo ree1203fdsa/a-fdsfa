@@ -1,3 +1,4 @@
+import { MUTATORS } from '@shared/mutators'
 import { useEffect, useRef, useState } from 'react'
 import { WEAPON_INFO } from '@shared/constants'
 import type { BattleInit, BattlePlayerInfo } from '@shared/battle'
@@ -50,7 +51,7 @@ export function BattleIntro({ init, countdown }: { init: BattleInit; countdown: 
     <div className="absolute inset-0 grid place-items-center bg-[#0b0f24]/70 p-3">
       <div className="w-full max-w-xl">
         <p className="animate-fade-up mb-3 text-center">
-          <span className="inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{map.emoji} {map.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}{init.rule === 'paint' ? ' · 🖌️ 색칠 땅따먹기' : ''}{init.practice ? ' · 🎯 연습장' : ''}{init.rule === 'raid' ? ' · 👹 보스 레이드' : ''}</span>
+          <span className="inline-block rounded-xl bg-[#141a3a]/85 px-4 py-1.5 font-bold">{map.emoji} {map.name} · {init.mode === 'AI' ? 'AI 대전' : '친구 대전'}{init.rule === 'paint' ? ' · 🖌️ 색칠 땅따먹기' : ''}{init.practice ? ' · 🎯 연습장' : ''}{init.rule === 'raid' ? ' · 👹 보스 레이드' : ''}{init.mutator ? ` · ${MUTATORS.find((m) => m.id === init.mutator)?.name ?? ''}` : ''}</span>
         </p>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="space-y-1.5">{red.map((p, i) => <Row key={p.id} p={p} me={p.id === init.you && !init.spectator} side="l" i={i} />)}</div>

@@ -1,3 +1,4 @@
+import { EVOLVE_MAX, evolveBonus } from '@shared/mutators'
 import { WEAPON_MAX_LEVEL, weaponLevel, weaponLevelBonus } from '@shared/progression'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
@@ -95,6 +96,7 @@ export default function WeaponDetailPage() {
               </div>
             )
           })()}
+          {own && <EvolveBox w={w} onDone={() => void qc.invalidateQueries({ queryKey: ['weapon'] })} />}
           <StatBars stats={w.stats} />
           <SpecialBox type={w.type} />
           {own && (
@@ -179,6 +181,35 @@ export default function WeaponDetailPage() {
           }
         }}
       />
+    </div>
+  )
+}
+
+/** 무기 진화: combine with another max-level weapon. */
+function EvolveBox({ w, onDone }: { w: { id: number; name: string; level?: number; evolved?: number }; onDone: () => void }) {
+  const list = useQuery({ queryKey: ['weapons', 'evolve'], queryFn: () => api.get<{ weapons: { id: number; name: string; level?: number }[] }>('/weapons') })
+  const [pick, setPick] = useState<number | ''>('')
+  const stage = w.evolved ?? 0
+  const ready = (w.level ?? 1) >= WEAPON_MAX_LEVEL
+  const mats = (list.data?.weapons ?? []).filter((x) => x.id !== w.id && (x.level ?? 1) >= WEAPON_MAX_LEVEL)
+  return (
+    <div className="rounded-xl border-2 border-[#c9a6ff]/40 bg-[#7b5cff]/10 p-3 text-sm">
+      <p className="font-display text-lg">⚗️ 무기 진화 {stage > 0 ? `${stage}단계` : ''}<span className="ml-1 text-xs text-dim">({stage}/{EVOLVE_MAX})</span></p>
+      {stage >= EVOLVE_MAX ? <p className="text-xs text-ok">최고 단계까지 진화했어요! (+{Math.round((evolveBonus(stage) - 1) * 100)}%)</p>
+        : !ready ? <p className="text-xs text-dim">레벨 {WEAPON_MAX_LEVEL}이 되면 다른 레벨 {WEAPON_MAX_LEVEL} 무기와 합쳐서 진화할 수 있어요. 진화할 때마다 +8% 강해지고 빛이 나요.</p>
+        : !mats.length ? <p className="text-xs text-dim">재료로 쓸 다른 레벨 {WEAPON_MAX_LEVEL} 무기가 필요해요.</p>
+        : (
+          <div className="mt-1 flex gap-2">
+            <select value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : '')} className="h-9 flex-1 rounded-lg border border-white/15 bg-black/30 px-2">
+              <option value="">재료 무기 고르기 (사라져요)</option>
+              {mats.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            <Button size="sm" disabled={!pick} onClick={async () => {
+              if (!pick || !confirm('재료 무기는 사라지고, 이 무기가 진화해요. 계속할까요?')) return
+              try { await api.post(`/weapons/${w.id}/evolve`, { materialId: pick }); sfx.levelUp(); toast.success(`⚗️ 진화 성공! ${stage + 1}단계`); setPick(''); onDone() } catch (e) { toast.error(errorMessage(e)) }
+            }}>진화!</Button>
+          </div>
+        )}
     </div>
   )
 }

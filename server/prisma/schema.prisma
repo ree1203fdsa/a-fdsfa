@@ -161,6 +161,8 @@ model Weapon {
   flagged     Boolean   @default(false)
   /// 무기 갤러리
   inGallery   Boolean   @default(false)
+  /// 무기 진화 단계 (0~3)
+  evolved     Int       @default(0)
   likes       Int       @default(0)
   flagReason  String?
   /// 오늘의 그림 주제로 만든 무기라면 그날의 날짜 (KST "2026-12-01")

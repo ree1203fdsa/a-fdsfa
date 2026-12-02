@@ -1,3 +1,4 @@
+import { weeklyMutator } from '@shared/mutators'
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, type AiDifficulty } from '@shared/constants'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -117,6 +118,7 @@ export default function RoomPage() {
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2 text-sm">
+                <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.mutator ? 'border-[#ffd23f] bg-[#ffd23f]/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { mutator: !room.mutator })}>🎲 {weeklyMutator().name} {room.mutator ? 'ON' : 'OFF'}</button>
                 <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.rule === 'paint' ? 'border-[#ffd23f] bg-[#ffd23f]/20' : 'border-white/10')} onClick={() => s.emit('room:settings', { rule: room.rule === 'paint' ? 'raid' : room.rule === 'raid' ? 'team' : 'paint' })}>{room.rule === 'paint' ? '🖌️ 색칠 땅따먹기' : room.rule === 'raid' ? '👹 보스 레이드' : '⚔️ 팀 대전'}</button>
                 <button className={cx('rounded-lg border-2 px-2 py-1 font-bold', room.party ? 'border-[#c9a6ff] bg-[#7b5cff]/30' : 'border-white/10')} onClick={() => s.emit('room:settings', { party: !room.party })}>🤝 파티 모드 {room.party ? 'ON' : 'OFF'}</button>
                 {room.party && AI_DIFFICULTIES.map((d) => (

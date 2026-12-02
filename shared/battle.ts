@@ -43,6 +43,8 @@ export interface BattleWeaponInfo {
   /** Saved weapon id (absent for practice/bot weapons) and its upgrade level. */
   weaponId?: number
   level?: number
+  /** 무기 진화 단계 */
+  evolved?: number
 }
 
 export interface BattlePlayerInfo {
@@ -71,6 +73,8 @@ export interface BattleInit {
   practice?: boolean
   /** 랭크전 */
   ranked?: boolean
+  /** 주간 이벤트 규칙 */
+  mutator?: string
   matchId: number
   mode: 'AI' | 'FRIEND'
   mapId: string

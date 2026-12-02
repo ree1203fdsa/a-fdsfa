@@ -378,3 +378,49 @@ export function BackGear({ gear }: { gear: Gear }) {
       return null
   }
 }
+
+/** 펫: a small companion floating beside the character. */
+export function Pet({ gear }: { gear: Gear }) {
+  const g = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    if (!g.current) return
+    const t = clock.elapsedTime
+    g.current.position.y = 0.55 + Math.abs(Math.sin(t * 3)) * 0.18
+    g.current.rotation.y = Math.sin(t * 0.8) * 0.4
+  })
+  const c = gear.color
+  const eye = (x: number, y: number, z: number) => <mesh position={[x, y, z]}><sphereGeometry args={[0.035, 8, 8]} /><meshStandardMaterial color="#12131c" /></mesh>
+  return (
+    <group ref={g} position={[0.85, 0.55, -0.35]}>
+      {gear.shape === 'slime' && (
+        <mesh scale={[1, 0.75, 1]}><sphereGeometry args={[0.22, 16, 12]} /><Mat color={c} rough={0.2} /></mesh>
+      )}
+      {(gear.shape === 'cat' || gear.shape === 'dog') && (
+        <>
+          <mesh><boxGeometry args={[0.34, 0.26, 0.42]} /><Mat color={c} /></mesh>
+          <mesh position={[0, 0.2, 0.18]}><boxGeometry args={[0.28, 0.24, 0.24]} /><Mat color={c} /></mesh>
+          {gear.shape === 'cat'
+            ? [-0.08, 0.08].map((x) => <mesh key={x} position={[x, 0.36, 0.18]} rotation={[0, 0, x < 0 ? 0.3 : -0.3]}><coneGeometry args={[0.05, 0.1, 4]} /><Mat color={c} /></mesh>)
+            : [-0.15, 0.15].map((x) => <mesh key={x} position={[x, 0.22, 0.18]}><boxGeometry args={[0.05, 0.16, 0.1]} /><Mat color="#5a3a22" /></mesh>)}
+          <mesh position={[0, 0.08, -0.26]} rotation={[0.8, 0, 0]}><boxGeometry args={[0.05, 0.05, 0.22]} /><Mat color={c} /></mesh>
+          {eye(-0.06, 0.24, 0.31)}{eye(0.06, 0.24, 0.31)}
+        </>
+      )}
+      {gear.shape === 'octo' && (
+        <>
+          <mesh position={[0, 0.12, 0]}><sphereGeometry args={[0.2, 14, 12]} /><Mat color={c} /></mesh>
+          {[0, 1, 2, 3, 4, 5].map((i) => <mesh key={i} position={[Math.cos(i) * 0.13, -0.08, Math.sin(i) * 0.13]}><cylinderGeometry args={[0.03, 0.015, 0.2, 6]} /><Mat color={c} /></mesh>)}
+          {eye(-0.07, 0.15, 0.18)}{eye(0.07, 0.15, 0.18)}
+        </>
+      )}
+      {gear.shape === 'dragon' && (
+        <>
+          <mesh><capsuleGeometry args={[0.12, 0.2, 6, 10]} /><Mat color={c} /></mesh>
+          <mesh position={[0, 0.2, 0.12]}><boxGeometry args={[0.2, 0.16, 0.22]} /><Mat color={c} /></mesh>
+          {[-1, 1].map((s) => <mesh key={s} position={[s * 0.2, 0.08, -0.04]} rotation={[0, 0, s * 0.6]}><boxGeometry args={[0.24, 0.02, 0.18]} /><Mat color="#c9a6ff" /></mesh>)}
+          {eye(-0.05, 0.24, 0.23)}{eye(0.05, 0.24, 0.23)}
+        </>
+      )}
+    </group>
+  )
+}

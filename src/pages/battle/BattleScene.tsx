@@ -1,3 +1,4 @@
+import { mutatorScale } from '@shared/mutators'
 import { useAuth } from '@/stores/auth'
 import { Html, Sparkles } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -18,7 +19,7 @@ import type { CameraState } from './useBattleInput'
 export const teamColors = (cb: boolean) => (cb ? { RED: '#e69f00', BLUE: '#0072b2' } : { RED: '#ff3048', BLUE: '#1e90ff' })
 const TEAM_COLOR = new Proxy({} as Record<'RED' | 'BLUE', string>, { get: (_t, k: string) => teamColors(Boolean(useAuth.getState().user?.settings.colorblind))[k as 'RED' | 'BLUE'] })
 
-function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
+function Fighter({ info, isMe, size = 1 }: { info: BattlePlayerInfo; isMe: boolean; size?: number }) {
   const group = useRef<Group>(null)
   const hpBar = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
@@ -67,9 +68,10 @@ function Fighter({ info, isMe }: { info: BattlePlayerInfo; isMe: boolean }) {
   const ranged = pose.current.ranged
   return (
     <group ref={group}>
-      <group scale={info.boss ? 2.3 : 1}>
+      <group scale={(info.boss ? 2.3 : 1) * size}>
       <Character look={look} poseRef={pose} rightHand={weapon && <primitive object={weapon.group} rotation={ranged ? [Math.PI, 0, 0] : [Math.PI / 2 + 0.55, 0, -0.5]} />} />
       </group>
+      {(info.weapon.evolved ?? 0) > 0 && <Sparkles count={20 + (info.weapon.evolved ?? 0) * 15} scale={[1.6, 2, 1.6]} position={[0, 1.2, 0]} size={4} speed={1.2} color={['#ff5fa2', '#ffd23f', '#3ddc84'][(info.weapon.evolved ?? 1) - 1] ?? '#ffd23f'} />}
       {(info.weapon.level ?? 1) >= 3 && (
         <Sparkles count={8 + (info.weapon.level ?? 1) * 4} scale={[1.2, 1.4, 1.2]} position={[0.45, 1.2, 0.3]} size={(info.weapon.level ?? 1) * 1.5} speed={0.6} color={(info.weapon.level ?? 1) >= 5 ? '#ffd23f' : '#9fe0ff'} />
       )}
@@ -209,7 +211,7 @@ export function BattleScene({ init, cam, quality }: { init: BattleInit; cam: Rea
     <>
       <MapView map={map} quality={quality} />
       {init.rule === 'paint' && <PaintFloor half={map.half} />}
-      {init.players.map((p) => <Fighter key={p.id} info={p} isMe={p.id === init.you} />)}
+      {init.players.map((p) => <Fighter key={p.id} info={p} isMe={p.id === init.you} size={p.boss ? 1 : mutatorScale(init.mutator)} />)}
       <Projectiles />
       <Effects me={init.you} init={init} />
       <CameraRig cam={cam} me={init.you} />

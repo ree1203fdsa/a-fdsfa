@@ -154,3 +154,12 @@ export const GEM_EXCHANGE = [
   { gems: 10, coins: 500 },
   { gems: 50, coins: 2800 },
 ] as const
+
+// 펫: little companions that follow you (in 색칠 땅따먹기 they splash paint every few seconds)
+ITEM_SEEDS.push(
+  c('pet', 'slime', '물감 슬라임', 600, { shape: 'slime', color: '#3ddc84' }, '통통 튀는 슬라임. 땅따먹기에서 바닥을 칠해 줘요.'),
+  c('pet', 'cat', '고양이', 800, { shape: 'cat', color: '#ffb347' }, '졸졸 따라오는 고양이 친구'),
+  c('pet', 'dog', '강아지', 800, { shape: 'dog', color: '#c68a5a' }, '꼬리를 흔드는 강아지 친구'),
+  c('pet', 'octo', '문어', 1200, { shape: 'octo', color: '#ff5fa2' }, '먹물 대신 물감을 뿜는 문어'),
+  c('pet', 'dragon', '아기 용', 2000, { shape: 'dragon', color: '#7b5cff' }, '작은 날개로 날아다니는 아기 용'),
+)

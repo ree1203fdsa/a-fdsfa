@@ -175,12 +175,12 @@ export const ROLE_NAMES: Record<Role, string> = {
 }
 
 export const COSMETIC_SLOTS = [
-  'hair', 'face', 'top', 'bottom', 'shoes', 'gloves', 'hat', 'glasses', 'accessory', 'color', 'back', 'victory',
+  'hair', 'face', 'top', 'bottom', 'shoes', 'gloves', 'hat', 'glasses', 'accessory', 'color', 'back', 'victory', 'pet',
 ] as const
 export type CosmeticSlot = (typeof COSMETIC_SLOTS)[number]
 export const COSMETIC_SLOT_NAMES: Record<CosmeticSlot, string> = {
   hair: '머리 모양', face: '얼굴', top: '상의', bottom: '하의', shoes: '신발', gloves: '장갑', hat: '모자',
-  glasses: '안경', accessory: '액세서리', color: '캐릭터 색상', back: '등 장식', victory: '승리 효과',
+  glasses: '안경', accessory: '액세서리', color: '캐릭터 색상', back: '등 장식', victory: '승리 효과', pet: '펫',
 }
 export const PROFILE_SLOTS = ['frame', 'background', 'title', 'decoration'] as const
 export type ProfileSlot = (typeof PROFILE_SLOTS)[number]

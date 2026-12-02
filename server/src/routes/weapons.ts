@@ -1,3 +1,5 @@
+import { WEAPON_MAX_LEVEL } from '../../../shared/progression.ts'
+import { EVOLVE_MAX, evolveBonus } from '../../../shared/mutators.ts'
 import { live } from '../services/config.ts'
 import { checkDrawing as aiCheckDrawing } from '../services/monitor.ts'
 import { todayTheme } from '../services/theme.ts'
@@ -33,7 +35,7 @@ export function weaponView(w: Weapon, withStrokes = false) {
     id: w.id, userId: w.userId, name: w.name, type: w.type, paperId: w.paperId, previewPng: w.previewPng,
     modelParams: parseJson(w.modelParams, {}), toolsUsed: parseJson<string[]>(w.toolsUsed, []),
     stats: { attack: w.attack, speed: w.speed, area: w.area, range: w.range, weight: w.weight, defense: w.defense },
-    special: w.special, level: w.level, xp: w.xp, favorite: w.favorite, inGallery: w.inGallery, likes: w.likes, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
+    special: w.special, level: w.level, xp: w.xp, evolved: w.evolved, favorite: w.favorite, inGallery: w.inGallery, likes: w.likes, hidden: w.hidden, createdAt: w.createdAt, updatedAt: w.updatedAt,
     ...(withStrokes ? { strokes: parseJson<Stroke[]>(w.strokes, []) } : {}),
   }
 }
@@ -292,4 +294,27 @@ draftsRouter.delete('/:id', async (req, res) => {
   const id = parse(idParam, req.params.id)
   await prisma.weaponDraft.deleteMany({ where: { id, userId: req.user!.id } })
   res.json({ ok: true })
+})
+
+/** 무기 진화: two max-level weapons become one stronger weapon (the material weapon is used up). */
+weaponsRouter.post('/:id/evolve', async (req, res) => {
+  const id = parse(idParam, req.params.id)
+  const { materialId } = parse(z.object({ materialId: z.number().int() }), req.body)
+  const userId = req.user!.id
+  if (id === materialId) throw bad('서로 다른 무기 두 개가 필요해요.')
+  const [base, mat] = await Promise.all([
+    prisma.weapon.findFirst({ where: { id, userId, deletedAt: null } }),
+    prisma.weapon.findFirst({ where: { id: materialId, userId, deletedAt: null } }),
+  ])
+  if (!base || !mat) throw notFound('무기를 찾을 수 없어요.')
+  if (base.level < WEAPON_MAX_LEVEL || mat.level < WEAPON_MAX_LEVEL) throw bad(`두 무기 모두 레벨 ${WEAPON_MAX_LEVEL}이어야 진화할 수 있어요.`)
+  if (base.evolved >= EVOLVE_MAX) throw bad('이미 최고 단계까지 진화했어요.')
+  await prisma.$transaction(async (tx) => {
+    await tx.weapon.update({ where: { id: mat.id }, data: { deletedAt: new Date() } })
+    await tx.weapon.update({ where: { id: base.id }, data: { evolved: base.evolved + 1 } })
+    await tx.user.updateMany({ where: { id: userId, equippedWeaponId: mat.id }, data: { equippedWeaponId: base.id } })
+    await tx.user.updateMany({ where: { id: userId, repWeaponId: mat.id }, data: { repWeaponId: base.id } })
+    await notify(tx, userId, 'REWARD', `⚗️ ${base.name} 진화 ${base.evolved + 1}단계!`, `능력치가 ${Math.round((evolveBonus(base.evolved + 1) - 1) * 100)}% 강해졌어요.`)
+  })
+  res.json({ ok: true, evolved: base.evolved + 1 })
 })

@@ -15,6 +15,7 @@ export interface WeaponSummary {
   special: string
   favorite: boolean
   inGallery?: boolean
+  evolved?: number
   likes?: number
   level?: number
   xp?: number

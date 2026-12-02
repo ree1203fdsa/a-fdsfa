@@ -27,7 +27,7 @@ const TOOL_ICON: Record<string, string> = {
 }
 const SLOT_ICON: Record<string, string> = {
   hair: '💇', face: '😊', top: '👕', bottom: '👖', shoes: '👟', gloves: '🧤', hat: '🎩', glasses: '👓', accessory: '🧣',
-  color: '🎨', back: '🦸', victory: '🎉', frame: '🖼️', background: '🌅', title: '🏷️', decoration: '💖',
+  color: '🎨', back: '🦸', victory: '🎉', pet: '🐾', frame: '🖼️', background: '🌅', title: '🏷️', decoration: '💖',
 }
 
 export default function ShopPage() {

@@ -1,3 +1,4 @@
+import { weeklyMutator } from '../../../shared/mutators.ts'
 import { live, FEATURE_OFF_MSG } from '../services/config.ts'
 import { queueSpot } from '../services/monitor.ts'
 import crypto from 'node:crypto'
@@ -30,6 +31,8 @@ export interface Room {
   party: boolean
   /** 'paint' = 색칠 땅따먹기 */
   rule?: 'team' | 'paint' | 'raid'
+  /** 주간 이벤트 규칙 on/off */
+  mutator?: boolean
   aiLevel: AiDifficulty
   status: 'WAITING' | 'PLAYING'
   members: Member[]
@@ -59,7 +62,7 @@ async function newCode() {
 
 function view(r: Room) {
   return {
-    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, mapName: r.mapName, fillBots: r.fillBots, party: r.party, rule: r.rule ?? 'team', aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
+    code: r.code, hostId: r.hostId, isPublic: r.isPublic, mapId: r.mapId, mapName: r.mapName, fillBots: r.fillBots, party: r.party, rule: r.rule ?? 'team', mutator: r.mutator ?? false, aiLevel: r.aiLevel, status: r.status, max: r.party ? 2 : MAX,
     members: r.members, chat: r.chat.slice(-50),
   }
 }
@@ -210,7 +213,8 @@ export function setupRooms(io: Server, socket: Socket) {
   socket.on('room:settings', (raw: unknown) => {
     const r = myRoom()
     if (!r || r.hostId !== userId || r.status !== 'WAITING') return
-    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string; rule?: string }
+    const o = (raw ?? {}) as { isPublic?: boolean; mapId?: string; fillBots?: boolean; party?: boolean; aiLevel?: string; rule?: string; mutator?: boolean }
+    if (typeof o.mutator === 'boolean') { r.mutator = o.mutator; system(r, o.mutator ? `🎲 이번 주 이벤트 규칙 켬: ${weeklyMutator().name}` : '이벤트 규칙을 껐어요.') }
     if (o.rule === 'paint' || o.rule === 'team' || o.rule === 'raid') {
       r.rule = o.rule
       system(r, o.rule === 'paint' ? '🖌️ 색칠 땅따먹기: 바닥을 더 넓게 칠한 팀이 이겨요!' : o.rule === 'raid' ? '👹 보스 레이드: 모두 힘을 합쳐 물감 괴물을 쓰러뜨려요!' : '⚔️ 팀 대전: 상대 팀을 모두 쓰러뜨리면 이겨요!')
@@ -328,7 +332,7 @@ export function setupRooms(io: Server, socket: Socket) {
     const custom = r.mapId.startsWith('custom:') ? await customMapFor(r.mapId, r.hostId) : null
     const mapId = custom ? custom.id : r.mapId === 'random' || !MAPS[r.mapId] ? mapIds[crypto.randomInt(mapIds.length)] : r.mapId
     await launchBattle(io, {
-      mode: 'FRIEND', mapId, rule: r.rule ?? 'team', ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots || r.rule === 'raid' ? 'normal' : null, roomId: r.dbId, players,
+      mode: 'FRIEND', mapId, rule: r.rule ?? 'team', ...(r.mutator ? { mutator: weeklyMutator().id } : {}), ...(custom ? { map: custom } : {}), difficulty: r.party ? r.aiLevel : r.fillBots || r.rule === 'raid' ? 'normal' : null, roomId: r.dbId, players,
       onDone: () => {
         // Back to the waiting room after the match.
         if (!rooms.has(r.code)) return

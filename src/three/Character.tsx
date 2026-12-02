@@ -3,7 +3,7 @@ import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { useMemo, useRef, type ReactNode } from 'react'
 import { CanvasTexture, SRGBColorSpace, type Group } from 'three'
 import type { Avatar } from '@shared/avatar'
-import { BackGear, Glasses, Hat, Mat, NeckGear, type Gear } from './Accessories'
+import { BackGear, Glasses, Hat, Mat, NeckGear, type Gear, Pet } from './Accessories'
 
 export interface CharacterLook {
   skin?: string
@@ -22,6 +22,7 @@ export interface CharacterLook {
   glasses?: Gear | null
   neck?: Gear | null
   back?: Gear | null
+  pet?: Gear | null
   gloves?: string | null
   metalTop?: boolean
   metalGloves?: boolean
@@ -31,7 +32,7 @@ export interface CharacterLook {
 const DEFAULT: Required<CharacterLook> = {
   skin: '#ffd8b5', shirt: '#1c1c24', pants: '#14141b', shoes: '#0d0d12', hair: '#121218', cape: '#15151d', accent: '#ffc21a',
   hairStyle: 'spiky', eyes: 'normal', mouth: 'smile', build: 'normal', emblem: '',
-  hat: null, glasses: null, neck: null, back: null, gloves: null, metalTop: false, metalGloves: false, metalShoes: false,
+  hat: null, glasses: null, neck: null, back: null, pet: null, gloves: null, metalTop: false, metalGloves: false, metalShoes: false,
 }
 
 /** Base look from 캐릭터 만들기, with bought cosmetics layered on top. */
@@ -84,6 +85,7 @@ export function lookFromItems(items: EquippedLook[], accent?: string): Character
         if (e.shape === 'cape') look.cape = col(e)
         else { look.back = gear(e); look.cape = null }
         break
+      case 'pet': look.pet = gear(e); break
     }
   }
   return look
@@ -248,6 +250,7 @@ export function Character({
           {c.hat && <Hat gear={c.hat} />}
         </group>
       </group>
+      {c.pet && <Pet gear={c.pet} />}
      </group>
     </group>
   )

@@ -1,3 +1,4 @@
+import { weeklyMutator } from '@shared/mutators'
 import { RankPanel } from './RankPanel'
 import { featureOff, useFeatures } from '@/components/PlayerExtras'
 import { useQuery } from '@tanstack/react-query'
@@ -26,6 +27,8 @@ export default function PlayPage() {
   const [rule, setRule] = useState<'team' | 'paint' | 'raid'>('team')
   const [queue, setQueue] = useState<number | null>(null)
   const features = useFeatures()
+  const [mutator, setMutator] = useState(false)
+  const weekly = weeklyMutator()
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(retry.current), [])
   const [starting, setStarting] = useState(false)
@@ -49,7 +52,7 @@ export default function PlayPage() {
       setStarting(false)
       toast.error('서버 응답이 없어요. 잠시 후 다시 시도해 주세요.')
     }, 10_000)
-    s.emit('battle:start-ai', { difficulty, mapId, teamSize, rule }, (r: { ok: boolean; error?: string; queue?: number }) => {
+    s.emit('battle:start-ai', { difficulty, mapId, teamSize, rule, mutator }, (r: { ok: boolean; error?: string; queue?: number }) => {
       clearTimeout(timeout)
       if (!r.ok && r.queue) {
         // 서버 부하 보호: wait in line and try again by itself
@@ -173,6 +176,11 @@ export default function PlayPage() {
                 ))}
               </div>
             </section>
+            <button onClick={() => setMutator(!mutator)} className={cx('panel cut-lg flex w-full items-center gap-3 p-4 text-left', mutator && '!border-[#ffd23f]')}>
+              <span className="text-3xl">🎲</span>
+              <span className="min-w-0 flex-1"><b className="block">이번 주 이벤트 규칙: {weekly.name}</b><span className="text-xs text-dim">{weekly.desc} · 코인 20% 더</span></span>
+              <span className={cx('rounded-lg px-2 py-1 text-sm font-bold', mutator ? 'bg-[#ffd23f] text-[#2a1a00]' : 'bg-white/10')}>{mutator ? 'ON' : 'OFF'}</span>
+            </button>
             <section className="panel cut-lg space-y-2 p-4">
               <h3 className="font-display text-lg">👥 팀 구성</h3>
               <div className="grid grid-cols-2 gap-1.5">
