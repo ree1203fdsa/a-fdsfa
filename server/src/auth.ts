@@ -176,7 +176,7 @@ export function meView(u: User) {
   const lv = levelFromXp(u.xp)
   return {
     id: u.id, username: u.username, nickname: u.nickname, level: u.level, xp: u.xp, xpInto: lv.into, xpNeed: lv.need,
-    coins: u.coins, gems: u.gems, avatar: sanitizeAvatar(parseJson(u.avatar, {})), profile: parseJson(u.profile, {}), repWeaponId: u.repWeaponId,
+    coins: u.coins, gems: u.gems, title: u.title, rankPoints: u.rankPoints, avatar: sanitizeAvatar(parseJson(u.avatar, {})), profile: parseJson(u.profile, {}), repWeaponId: u.repWeaponId,
     equippedWeaponId: u.equippedWeaponId, inventorySlots: u.inventorySlots, tutorialDone: u.tutorialDone,
     settings: parseJson(u.settings, {}), isStaff: isStaff(u.role), role: u.role, adminPlay: adminPlay(u),
     stats: { totalGames: u.totalGames, wins: u.wins, losses: u.losses, draws: u.draws, battleScore: u.battleScore, weaponsCreated: u.weaponsCreated },

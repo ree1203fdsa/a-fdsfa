@@ -92,6 +92,7 @@ export default function MainPage() {
           <button onClick={() => nav('/profile')} className="panel cut-lg flex min-w-0 shrink items-center gap-2 py-1 pl-1 pr-2.5 text-left sm:ml-1 sm:gap-3 sm:py-1.5 sm:pl-1.5 sm:pr-4">
             <span className="grid size-9 shrink-0 place-items-center rounded-full border-[3px] border-accent bg-gradient-to-b from-[#ffe0c2] to-[#f5b98a] text-xl sm:size-12 sm:text-2xl">😎</span>
             <span className="min-w-0">
+              {user.title && <span className="block max-w-[5.5rem] truncate text-[10px] font-bold leading-none text-[#ffd23f] sm:max-w-[9rem] sm:text-xs">「{user.title}」</span>}
               <span className="block max-w-[5.5rem] truncate font-display text-base leading-tight sm:max-w-[9rem] sm:text-lg">{user.nickname}</span>
               <span className="flex items-center gap-2">
                 <span className="font-display text-sm text-accent">Lv. {user.level}</span>
@@ -439,7 +440,7 @@ function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const logout = useAuth((s) => s.logout)
   const items: [string, string, string][] = [
     ['🏠', '로비', '/'], ['🎒', '무기 보관함', '/inventory'], ['🖌️', '무기 제작소', '/workshop'], ['🗺️', '맵 제작소', '/maps'], ['📦', '3D 무기 뷰어', '/viewer'], ['⚔️', '플레이', '/play'], ['🎮', '미니게임 월드', '/minigames'],
-    ['👥', '친구', '/friends'], ['🛡️', '길드', '/guild'], ['🌈', '시즌 패스', '/season'], ['🎯', '미션', '/missions'], ['📅', '출석 체크', '/attendance'], ['🏆', '랭킹', '/ranking'], ['📺', '리플레이', '/replays'],
+    ['👥', '친구', '/friends'], ['🛡️', '길드', '/guild'], ['🌈', '시즌 패스', '/season'], ['🏅', '업적·칭호', '/achievements'], ['🎯', '미션', '/missions'], ['📅', '출석 체크', '/attendance'], ['🏆', '랭킹', '/ranking'], ['📺', '리플레이', '/replays'],
     ['📖', '무기 도감', '/codex'], ['🎖️', '무기 대회', '/contest'], ['🛒', '상점', '/shop'], ['🧑‍🎨', '캐릭터 만들기', '/character'], ['👕', '캐릭터 꾸미기', '/customize'], ['🎵', 'OST 음악실', '/ost'],
     ['😊', '프로필', '/profile'], ['🔔', '알림', '/notifications'], ['📮', '우편함', '/mail'], ['🎁', '쿠폰 입력', '/coupon'], ['📨', '운영팀 메시지', '/messages'], ['⚙️', '설정', '/settings'], ['💌', '고객지원', '/support'],
   ]

@@ -9,6 +9,8 @@ export interface Me {
   xpNeed: number
   coins: number
   gems?: number
+  title?: string | null
+  rankPoints?: number
   avatar: Avatar
   profile: Record<string, string>
   repWeaponId: number | null

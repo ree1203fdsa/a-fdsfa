@@ -1,3 +1,4 @@
+import { achievementsRouter } from './achievements.ts'
 import { rankQueueSize } from '../game/ranked.ts'
 import { touchActivity } from '../services/monitor.ts'
 import { messagesRouter } from './messages.ts'
@@ -45,6 +46,7 @@ apiRouter.use('/replays', replaysRouter)
 apiRouter.use('/minigames', minigamesRouter)
 apiRouter.use('/', publicExtrasRouter)
 apiRouter.use('/messages', messagesRouter)
+apiRouter.use('/achievements', achievementsRouter)
 apiRouter.get('/rank', async (req, res) => {
   const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { rankPoints: true, rankGames: true } })
   const top = await prisma.user.findMany({ where: { deletedAt: null, rankGames: { gt: 0 } }, orderBy: { rankPoints: 'desc' }, take: 50, select: { id: true, nickname: true, level: true, rankPoints: true, rankGames: true } })

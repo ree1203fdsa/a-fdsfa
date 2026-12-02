@@ -1,3 +1,4 @@
+import { bumpStats, checkAchievements } from '../routes/achievements.ts'
 import { rankDelta, tierOfRp } from '../../../shared/rank.ts'
 import { joinRank, leaveRank } from './ranked.ts'
 import { live, FEATURE_OFF_MSG } from '../services/config.ts'
@@ -223,6 +224,11 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         return { levelUps: g.levelUps }
       })
       levelUps = r.levelUps
+      if (valid) {
+        const share = battle.rule === 'paint' ? battle.paintShare()[p.team] : 0
+        void bumpStats(p.userId, { kills: p.kills, raidWins: battle.rule === 'raid' && outcome === 'WIN' ? 1 : 0, paintWins: battle.rule === 'paint' && outcome === 'WIN' ? 1 : 0, paint90: share >= 90 ? 1 : 0, rankWins: battle.ranked && outcome === 'WIN' ? 1 : 0 })
+          .then(() => checkAchievements(p.userId!)).catch(() => {})
+      }
       userBattle.delete(p.userId)
       if (battle.mode === 'AI') setStatus(p.userId, 'online')
       io.to('user:' + p.userId).emit('battle:end', { ...result, reward: { coins, xp, levelUps, valid, result: outcome, stars: valid ? SEASON_STARS[outcome] + (themed ? THEME_REWARD.battleStars : 0) : 0, themed, rank } } satisfies BattleResult)

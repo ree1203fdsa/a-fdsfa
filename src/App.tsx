@@ -119,6 +119,7 @@ const AdminWork = plus2('AdminWork')
 const AdminAnalytics = plus2('AdminAnalytics')
 const AdminTuning = plus2('AdminTuning')
 const MessagesPage = lazy(() => import('@/pages/progress/MessagesPage'))
+const AchievementsPage = lazy(() => import('@/pages/progress/AchievementsPage'))
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
@@ -172,6 +173,7 @@ export default function App() {
         <Route path="/minigames" element={<RequireAuth><MinigamesPage /></RequireAuth>} />
         <Route path="/coupon" element={<RequireAuth><CouponPage /></RequireAuth>} />
         <Route path="/messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+        <Route path="/achievements" element={<RequireAuth><AchievementsPage /></RequireAuth>} />
         <Route path="/replay/:id" element={<RequireAuth><ReplayPage /></RequireAuth>} />
         <Route path="/email-link" element={<Suspense fallback={<FullLoading />}><EmailLinkPage /></Suspense>} />
         <Route path="/admin/login" element={<Suspense fallback={<FullLoading />}><AdminLogin /></Suspense>} />
