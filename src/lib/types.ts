@@ -21,7 +21,7 @@ export interface Me {
   isStaff: boolean
   role: string
   adminPlay: boolean
-  stats: { totalGames: number; wins: number; losses: number; draws: number; battleScore: number; weaponsCreated: number }
+  stats: { totalGames: number; wins: number; losses: number; draws: number; battleScore: number; weaponsCreated: number; practices?: number }
   createdAt: string
 }
 

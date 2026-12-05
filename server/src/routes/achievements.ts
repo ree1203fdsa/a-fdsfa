@@ -10,7 +10,7 @@ import { grant, notify } from '../services/economy.ts'
 export const achievementsRouter = Router()
 
 /** Battle counters kept on the user (raid/paint/rank wins, kills, paint 90%). */
-export async function bumpStats(userId: number, add: Partial<Record<'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankWins', number>>) {
+export async function bumpStats(userId: number, add: Partial<Record<'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankWins' | 'practices', number>>) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { stats: true } })
   const s = parseJson<Record<string, number>>(u?.stats, {})
   for (const [k, v] of Object.entries(add)) if (v) s[k] = (s[k] ?? 0) + v

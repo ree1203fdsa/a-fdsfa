@@ -13,7 +13,7 @@ import { toast } from '@/stores/toast'
 import { MapView } from '@/three/battle/MapView'
 import { FrameLimiter } from '@/three/FrameLimiter'
 
-interface SavedMap { id: number; name: string; theme: MapTheme; grid: string; isPublic: boolean; plays: number; userId: number; owner?: string }
+interface SavedMap { id: number; name: string; theme: MapTheme; grid: string; isPublic: boolean; plays: number; userId: number; owner?: string; likes?: number; liked?: boolean }
 type Tool = TileId | 'erase'
 
 export default function MapMakerPage() {
@@ -194,11 +194,12 @@ export default function MapMakerPage() {
               {(tab === 'mine' ? q.data?.mine : q.data?.public)?.map((m) => (
                 <div key={m.id} className={cx('rounded-xl border border-white/10 bg-white/5 p-2', editId === m.id && 'border-[#ffd23f]')}>
                   <p className="truncate font-bold">{MAPS[m.theme]?.emoji} {m.name}</p>
-                  <p className="text-xs text-dim">{m.owner ? `만든 사람: ${m.owner} · ` : m.isPublic ? '🌐 공개 · ' : '🔒 나만 · '}{m.plays}번 플레이</p>
+                  <p className="text-xs text-dim">{m.owner ? `만든 사람: ${m.owner} · ` : m.isPublic ? '🌐 공개 · ' : '🔒 나만 · '}{m.plays}번 플레이{m.owner ? ` · 👍 ${m.likes ?? 0}` : ''}</p>
                   <div className="mt-1.5 flex gap-1">
                     <Button size="sm" variant="secondary" className="flex-1" onClick={() => load(m)}>{m.owner ? '따라 그리기' : '고치기'}</Button>
                     <Button size="sm" className="flex-1" onClick={() => play(m.id)}>⚔️ 플레이</Button>
                     {!m.owner && <Button size="sm" variant="ghost" onClick={() => setDel(m)}>🗑️</Button>}
+                    {m.owner && <Button size="sm" variant={m.liked ? 'primary' : 'ghost'} title="이 맵 추천하기" onClick={async () => { try { await api.post(`/maps/${m.id}/like`); void qc.invalidateQueries({ queryKey: ['maps'] }) } catch (e) { toast.error(errorMessage(e)) } }}>👍</Button>}
                   </div>
                 </div>
               ))}

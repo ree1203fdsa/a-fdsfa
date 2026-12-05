@@ -3,7 +3,7 @@ import { RankPanel } from './RankPanel'
 import { featureOff, useFeatures } from '@/components/PlayerExtras'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, WEAPON_INFO, type AiDifficulty } from '@shared/constants'
 import { MAPS, MAP_IDS } from '@shared/maps'
 import { Button, cx, Pill, ScreenHeader } from '@/components/ui'
@@ -34,6 +34,16 @@ export default function PlayPage() {
   const [starting, setStarting] = useState(false)
   const weapons = useQuery({ queryKey: ['weapons', 'play'], queryFn: () => api.get<WeaponList>('/weapons') })
   const equipped = weapons.data?.weapons.find((w) => w.id === weapons.data?.equippedWeaponId)
+
+  const [qs, setQs] = useSearchParams()
+  useEffect(() => {
+    const go = qs.get('go')
+    if (!go) return
+    setQs({}, { replace: true })
+    if (go === 'practice') practice()
+    if (go === 'easy') { setDifficulty('easy'); setMode('ai') }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function practice() {
     setStarting(true)

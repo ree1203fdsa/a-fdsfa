@@ -234,6 +234,8 @@ export class Battle {
     this.ticks++
     for (const f of this.fighters) if (f.info.bot && f.alive) this.hooks.think?.(this, f)
     for (const f of this.fighters) this.updateFighter(f)
+    // 연습장: health refills and the special gauge charges by itself so every skill can be tried
+    if (this.practice) for (const f of this.fighters) if (!f.info.bot && f.alive) { f.hp = Math.min(f.maxHp, f.hp + 20 * DT); f.sp = Math.min(100, f.sp + 14 * DT) }
     // 蹂댁뒪 ?덉씠?? the boss slams the ground every few seconds
     if (this.rule === 'raid') {
       for (const b of this.fighters) {
@@ -596,6 +598,8 @@ export class Battle {
     to.hp -= dmg
     // practice dummies refill instead of falling
     if (to.info.dummy && to.hp <= 0) to.hp = to.maxHp
+    // 연습장: the player never goes down
+    if (this.practice && !to.info.bot && to.hp <= 0) to.hp = 1
     from.damage += dmg
     from.sp = Math.min(100, from.sp + dmg * 0.8 * from.prof.specialRate)
     to.sp = Math.min(100, to.sp + dmg * 0.4)

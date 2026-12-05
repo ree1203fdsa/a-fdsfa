@@ -10,8 +10,8 @@ import { bad, forbidden, idParam, notFound, parse } from '../http.ts'
 export const MAX_MAPS = 10
 export const mapsRouter = Router()
 
-const view = (m: { id: number; name: string; theme: string; grid: string; isPublic: boolean; plays: number; userId: number; updatedAt: Date; featured?: boolean }, owner?: string) => ({
-  featured: m.featured ?? false, id: m.id, name: m.name, theme: m.theme, grid: m.grid, isPublic: m.isPublic, plays: m.plays, userId: m.userId, owner, updatedAt: m.updatedAt,
+const view = (m: { id: number; name: string; theme: string; grid: string; isPublic: boolean; plays: number; userId: number; updatedAt: Date; featured?: boolean; likes?: number }, owner?: string, liked?: boolean) => ({
+  likes: m.likes ?? 0, liked: liked ?? false, featured: m.featured ?? false, id: m.id, name: m.name, theme: m.theme, grid: m.grid, isPublic: m.isPublic, plays: m.plays, userId: m.userId, owner, updatedAt: m.updatedAt,
 })
 
 /** Resolves a "custom:<id>" map for a player: their own map, or anyone's public map. */
@@ -27,10 +27,25 @@ export async function customMapFor(mapId: string, userId: number): Promise<MapDe
 mapsRouter.get('/', async (req, res) => {
   const mine = await prisma.customMap.findMany({ where: { userId: req.user!.id }, orderBy: { updatedAt: 'desc' } })
   const pub = await prisma.customMap.findMany({
-    where: { isPublic: true, hidden: false, NOT: { userId: req.user!.id } }, orderBy: [{ featured: 'desc' }, { plays: 'desc' }, { updatedAt: 'desc' }], take: 30,
+    where: { isPublic: true, hidden: false, NOT: { userId: req.user!.id } }, orderBy: [{ featured: 'desc' }, { likes: 'desc' }, { plays: 'desc' }, { updatedAt: 'desc' }], take: 30,
     include: { user: { select: { nickname: true } } },
   })
-  res.json({ mine: mine.map((m) => view(m)), public: pub.map((m) => view(m, m.user.nickname)), max: MAX_MAPS })
+  const liked = new Set((await prisma.mapLike.findMany({ where: { userId: req.user!.id, mapId: { in: pub.map((m) => m.id) } }, select: { mapId: true } })).map((l) => l.mapId))
+  res.json({ mine: mine.map((m) => view(m)), public: pub.map((m) => view(m, m.user.nickname, liked.has(m.id))), max: MAX_MAPS })
+})
+
+/** 맵 추천: one like per player per public map (press again to take it back). */
+mapsRouter.post('/:id/like', async (req, res) => {
+  const id = parse(idParam, req.params.id)
+  const userId = req.user!.id
+  const m = await prisma.customMap.findFirst({ where: { id, isPublic: true, hidden: false } })
+  if (!m) throw notFound('공개된 맵이 아니에요.')
+  if (m.userId === userId) throw bad('내 맵은 추천할 수 없어요.')
+  const has = await prisma.mapLike.findUnique({ where: { mapId_userId: { mapId: id, userId } } })
+  if (has) await prisma.$transaction([prisma.mapLike.delete({ where: { id: has.id } }), prisma.customMap.update({ where: { id }, data: { likes: { decrement: 1 } } })])
+  else await prisma.$transaction([prisma.mapLike.create({ data: { mapId: id, userId } }), prisma.customMap.update({ where: { id }, data: { likes: { increment: 1 } } })])
+  const after = await prisma.customMap.findUniqueOrThrow({ where: { id }, select: { likes: true } })
+  res.json({ liked: !has, likes: after.likes })
 })
 
 const body = z.object({

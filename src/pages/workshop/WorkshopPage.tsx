@@ -19,6 +19,7 @@ interface Owned {
   items: { itemId: string; equipped: boolean }[]
   papers: { id: string; name: string; unlockLevel: number; unlocked: boolean }[]
   level: number
+  eraserTrialLeft?: number
 }
 interface DraftSummary { id: number; name: string; type: string | null; paperId: string; previewPng: string; updatedAt: string }
 
@@ -55,7 +56,9 @@ export default function WorkshopPage() {
   const [restore, setRestore] = useState<{ strokes: Stroke[]; paperId: string; name: string } | null>(null)
   const [lockedTool, setLockedTool] = useState<ToolInfo | null>(null)
 
-  const ownedIds = useMemo(() => new Set(owned.data?.items.map((i) => i.itemId) ?? ['tool_ballpoint']), [owned.data])
+  const trialLeft = owned.data?.eraserTrialLeft ?? 0
+  const boughtEraser = (owned.data?.items ?? []).some((i) => i.itemId === 'tool_eraser')
+  const ownedIds = useMemo(() => new Set([...(owned.data?.items.map((i) => i.itemId) ?? ['tool_ballpoint']), ...(trialLeft > 0 ? ['tool_eraser'] : [])]), [owned.data, trialLeft])
   const hasEraser = ownedIds.has('tool_eraser')
   const tool = TOOLS.find((t) => t.id === toolId)!
   const width = widths[toolId]
@@ -280,6 +283,7 @@ export default function WorkshopPage() {
               })}
             </div>
             {!hasEraser && <p className="mt-1.5 rounded-lg bg-white/5 px-2 py-1.5 text-[11px] text-dim">✏️ 일반 볼펜 선은 지울 수 없어요. 지우개(400코인)를 사면 지울 수 있어요.</p>}
+            {trialLeft > 0 && !boughtEraser && <p className="mt-1.5 rounded-lg bg-[#7dff9a]/15 px-2 py-1.5 text-[11px] font-bold text-[#a8ffbd]">🧽 지우개 무료 체험 중! 무기 {trialLeft}개를 더 만들 때까지 마음껏 지우고, ↶ 취소도 끝없이 쓸 수 있어요. 3D로 변환해도 보관함에 넣기 전까지는 저장되지 않으니 편하게 실험해 보세요.</p>}
           </section>
 
           {tool.id !== 'eraser' && !['rainbow', 'gold', 'legendary'].includes(tool.render) && (

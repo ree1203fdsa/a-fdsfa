@@ -179,7 +179,7 @@ export function meView(u: User) {
     coins: u.coins, gems: u.gems, title: u.title, rankPoints: u.rankPoints, avatar: sanitizeAvatar(parseJson(u.avatar, {})), profile: parseJson(u.profile, {}), repWeaponId: u.repWeaponId,
     equippedWeaponId: u.equippedWeaponId, inventorySlots: u.inventorySlots, tutorialDone: u.tutorialDone,
     settings: parseJson(u.settings, {}), isStaff: isStaff(u.role), role: u.role, adminPlay: adminPlay(u),
-    stats: { totalGames: u.totalGames, wins: u.wins, losses: u.losses, draws: u.draws, battleScore: u.battleScore, weaponsCreated: u.weaponsCreated },
+    stats: { totalGames: u.totalGames, wins: u.wins, losses: u.losses, draws: u.draws, battleScore: u.battleScore, weaponsCreated: u.weaponsCreated, practices: parseJson<Record<string, number>>(u.stats, {}).practices ?? 0 },
     createdAt: u.createdAt,
   }
 }

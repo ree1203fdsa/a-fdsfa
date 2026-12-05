@@ -55,6 +55,15 @@ export default function MainPage() {
     }
   }
   const [notice, setNotice] = useState<HomeData['notices'][number] | null>(null)
+  // 처음 10분 길잡이: new players see one clear next step; the rest of the lobby opens up as they go.
+  const [skipGuide, setSkipGuide] = useState(() => localStorage.getItem('cw:guideSkip') === '1')
+  const st = user.stats
+  const guide = [
+    { done: st.weaponsCreated > 0, icon: '🖌️', title: '첫 무기 만들기', sub: '아무거나 그려도 괜찮아요. 지우개도 무료!', go: '/workshop' },
+    { done: (st.practices ?? 0) > 0, icon: '🎯', title: '연습장에서 익히기', sub: '쓰러지지 않는 곳에서 조작을 하나씩 눌러 봐요.', go: '/play?go=practice' },
+    { done: st.totalGames > 0, icon: '🤖', title: '쉬운 AI와 첫 대전', sub: '이제 진짜 전투! 쉬움 난이도로 시작해요.', go: '/play?go=easy' },
+  ]
+  const showGuide = !skipGuide && st.totalGames < 3 && guide.some((g) => !g.done)
   // New players design their character before anything else.
   useEffect(() => {
     if (!user.avatar.created) nav('/character?first=1', { replace: true })
@@ -131,12 +140,18 @@ export default function MainPage() {
         <div className="flex min-h-0 flex-1 gap-3">
           {/* ── left column ── */}
           <div className="pointer-events-auto flex w-full max-w-[22rem] flex-col gap-2.5 overflow-y-auto scrollbar-thin sm:w-[22rem]">
-            <SeasonCard data={home.data?.season} loading={home.isLoading} onMore={() => nav('/ranking')} />
-            <EventBanner events={home.data?.events} banners={home.data?.banners} onOpen={() => home.data?.notices[0] && setNotice(home.data.notices[0])} />
+            {showGuide ? (
+              <GuideCard steps={guide} onGo={(to) => nav(to)} onSkip={() => { localStorage.setItem('cw:guideSkip', '1'); setSkipGuide(true) }} />
+            ) : (
+              <>
+                <SeasonCard data={home.data?.season} loading={home.isLoading} onMore={() => nav('/ranking')} />
+                <EventBanner events={home.data?.events} banners={home.data?.banners} onOpen={() => home.data?.notices[0] && setNotice(home.data.notices[0])} />
+              </>
+            )}
             <MenuButton color="from-[#ffe25a] to-[#ffae00]" dark icon="🖌️" title="무기 제작소" sub="나만의 무기를 그려보세요!" onClick={() => nav('/workshop')} />
             <MenuButton color="from-[#4fb6ff] to-[#1a6dff]" icon="⚔️" title="빠른 대전" sub="지금 바로 전투 시작!" onClick={() => nav('/play')} />
-            <MenuButton color="from-[#b37bff] to-[#6d28e8]" icon="🏆" title="랭킹" sub="최고의 플레이어가 되어보세요!" onClick={() => nav('/ranking')} />
-            <MenuButton color="from-[#5de07f] to-[#16a944]" icon="🛒" title="상점" sub="다양한 아이템을 만나보세요!" onClick={() => nav('/shop')} />
+            {(!showGuide || guide[0].done) && <MenuButton color="from-[#5de07f] to-[#16a944]" icon="🛒" title="상점" sub="다양한 아이템을 만나보세요!" onClick={() => nav('/shop')} />}
+            {!showGuide && <MenuButton color="from-[#b37bff] to-[#6d28e8]" icon="🏆" title="랭킹" sub="최고의 플레이어가 되어보세요!" onClick={() => nav('/ranking')} />}
           </div>
 
           <div className="flex-1" />
@@ -211,6 +226,35 @@ function MenuButton({ color, icon, title, sub, onClick, dark }: { color: string;
       </span>
       <span className={cx('font-display text-3xl', dark ? 'text-ink' : 'text-white')}>›</span>
     </button>
+  )
+}
+
+/** 처음 10분 길잡이: one card, three steps, the next one highlighted. */
+function GuideCard({ steps, onGo, onSkip }: { steps: { done: boolean; icon: string; title: string; sub: string; go: string }[]; onGo: (to: string) => void; onSkip: () => void }) {
+  const next = steps.findIndex((s) => !s.done)
+  return (
+    <div className="panel cut-lg p-3">
+      <h3 className="mb-1 flex items-center gap-2 font-display text-lg"><span className="text-2xl">🧭</span>처음 10분 길잡이<span className="ml-auto font-num text-xs text-dim">{steps.filter((s) => s.done).length}/{steps.length}</span></h3>
+      <ol className="space-y-1.5">
+        {steps.map((s, i) => (
+          <li key={s.title}>
+            <button
+              disabled={s.done}
+              onClick={() => { sfx.click(); onGo(s.go) }}
+              className={cx('flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition', s.done ? 'bg-white/5 opacity-55' : i === next ? 'gloss animate-pulse-big bg-gradient-to-b from-[#ffe25a] to-[#f0a400] text-ink' : 'bg-white/5 opacity-80')}
+            >
+              <span className="text-2xl">{s.done ? '✅' : s.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-base leading-tight">{i + 1}. {s.title}</span>
+                <span className={cx('block truncate text-[11px] font-bold', i === next ? 'text-ink/75' : 'text-dim')}>{s.sub}</span>
+              </span>
+              {i === next && <span className="font-display text-2xl">›</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-1.5 text-center text-[11px] text-dim">하나씩 해내면 랭킹·시즌 같은 메뉴가 열려요 · <button className="underline" onClick={onSkip}>다 열어 두기</button></p>
+    </div>
   )
 }
 

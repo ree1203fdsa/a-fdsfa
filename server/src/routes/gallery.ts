@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { prisma } from '../db.ts'
 import { idParam, notFound, parse, rateLimit } from '../http.ts'
 import { notify } from '../services/economy.ts'
+import { kstDateKey, previousKstDateKey } from '../../../shared/progression.ts'
+import { todayTheme } from '../services/theme.ts'
 
 /** 무기 갤러리: weapons players chose to show, with likes. */
 export const galleryRouter = Router()
@@ -21,6 +23,27 @@ galleryRouter.get('/', async (req, res) => {
   }
   const liked = new Set((await prisma.weaponLike.findMany({ where: { userId, weaponId: { in: rows.map((r) => r.id) } }, select: { weaponId: true } })).map((l) => l.weaponId))
   res.json({ weapons: rows.map((w) => ({ id: w.id, name: w.name, type: w.type, level: w.level, previewPng: w.previewPng, likes: w.likes, liked: liked.has(w.id), owner: w.user.nickname, ownerTitle: w.user.title, mine: w.userId === userId })) })
+})
+
+/** 오늘의 주제 전시관: today's themed weapons (votes = likes), yesterday's winner and recommended public maps. */
+galleryRouter.get('/theme', async (req, res) => {
+  const userId = req.user!.id
+  const today = kstDateKey()
+  const yesterday = previousKstDateKey(today)
+  const base = { inGallery: true, hidden: false, flagged: false, deletedAt: null }
+  const inc = { user: { select: { nickname: true, title: true } } }
+  const rows = await prisma.weapon.findMany({ where: { ...base, theme: today }, orderBy: [{ likes: 'desc' }, { id: 'desc' }], take: 60, include: inc })
+  const best = await prisma.weapon.findFirst({ where: { ...base, theme: yesterday }, orderBy: [{ likes: 'desc' }, { id: 'asc' }], include: inc })
+  const liked = new Set((await prisma.weaponLike.findMany({ where: { userId, weaponId: { in: rows.map((r) => r.id) } }, select: { weaponId: true } })).map((l) => l.weaponId))
+  const maps = await prisma.customMap.findMany({ where: { isPublic: true, hidden: false }, orderBy: [{ featured: 'desc' }, { likes: 'desc' }, { plays: 'desc' }], take: 6, include: { user: { select: { nickname: true } } } })
+  const t = todayTheme(today), y = todayTheme(yesterday)
+  const card = (w: (typeof rows)[number]) => ({ id: w.id, name: w.name, type: w.type, level: w.level, previewPng: w.previewPng, likes: w.likes, liked: liked.has(w.id), owner: w.user.nickname, ownerTitle: w.user.title, mine: w.userId === userId })
+  res.json({
+    theme: { word: t.word, emoji: t.emoji, hint: t.hint },
+    weapons: rows.map(card),
+    yesterday: best ? { theme: `${y.emoji} ${y.word}`, id: best.id, name: best.name, previewPng: best.previewPng, likes: best.likes, owner: best.user.nickname } : null,
+    maps: maps.map((m) => ({ id: m.id, name: m.name, theme: m.theme, likes: m.likes, plays: m.plays, owner: m.user.nickname, featured: m.featured })),
+  })
 })
 
 galleryRouter.post('/:id/like', rateLimit('like', 60, 60_000), async (req, res) => {

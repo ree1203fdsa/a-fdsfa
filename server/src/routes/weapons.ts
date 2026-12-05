@@ -9,6 +9,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { MAX_PREVIEW_BYTES, TOOL_BY_ID, WEAPON_TYPES, type WeaponType } from '../../../shared/constants.ts'
 import { checkWeaponName } from '../../../shared/text.ts'
+import { FREE_ERASER_WEAPONS } from '../../../shared/playstyle.ts'
 import {
   analyzeStrokes, autoModelParams, classify, computeStats, sanitizeModelParams, toolsUsed, validateStrokes, type Stroke,
 } from '../../../shared/weapon.ts'
@@ -48,6 +49,8 @@ async function checkDrawing(db: Tx | typeof prisma, user: User, strokes: unknown
   // Staff playing in admin mode may test every tool and paper.
   const admin = adminPlay(user)
   const owned = new Set((await db.userItem.findMany({ where: { userId: user.id, quantity: { gt: 0 } }, select: { itemId: true } })).map((i) => i.itemId))
+  // 첫 무기 몇 개는 지우개를 무료로 체험해요
+  if (user.weaponsCreated < FREE_ERASER_WEAPONS) owned.add('tool_eraser')
   for (const t of used) {
     if (!admin && !owned.has(TOOL_BY_ID[t].itemId)) throw bad(`'${TOOL_BY_ID[t].name}'은(는) 아직 가지고 있지 않은 도구예요.`, 'TOOL_NOT_OWNED')
   }
@@ -68,6 +71,7 @@ weaponsRouter.get('/owned', async (req, res) => {
     papers: papers.map((p) => ({ id: p.id, name: p.name, unlockLevel: p.unlockLevel, unlocked: admin || p.unlockLevel <= req.user!.level })),
     level: admin ? 99 : req.user!.level,
     adminPlay: admin,
+    eraserTrialLeft: Math.max(0, FREE_ERASER_WEAPONS - req.user!.weaponsCreated),
   })
 })
 
@@ -104,6 +108,8 @@ const saveSchema = z.object({
   modelParams: z.unknown().optional(),
   /** drawn for today's 그림 주제 */
   theme: z.boolean().optional(),
+  /** also show it in today's theme exhibition (the gallery) */
+  showcase: z.boolean().optional(),
 })
 
 weaponsRouter.get('/', async (req, res) => {
@@ -153,6 +159,7 @@ weaponsRouter.post('/', rateLimit('weapon-save', 30, 60_000), async (req, res) =
       data: {
         userId: user.id, name: body.name.trim(), type: body.type, strokes: JSON.stringify(strokes), paperId: body.paperId,
         theme: body.theme ? kstDateKey() : null,
+        inGallery: Boolean(body.theme && body.showcase),
         previewPng: body.previewPng, modelParams: JSON.stringify(params), analysis: JSON.stringify(features), toolsUsed: JSON.stringify(used),
         attack: stats.attack, speed: stats.speed, area: stats.area, range: stats.range, weight: stats.weight, defense: stats.defense, special: stats.special,
       },

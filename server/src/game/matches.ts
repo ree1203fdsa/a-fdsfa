@@ -327,6 +327,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       const kinds: WeaponType[] = ['shield', 'hammer', 'sword']
       kinds.forEach((t, i) => players.push({ id: `d${i}`, userId: null, name: `허수아비 ${i + 1}`, level: 1, team: 'BLUE', bot: true, dummy: true, look: [], avatar: botAvatar(100 + i), weapon: botWeapon(t, 100 + i) }))
       await launchBattle(io, { mode: 'AI', mapId: 'arena', difficulty: null, players, practice: true, durationSec: 600 })
+      void bumpStats(userId, { practices: 1 })
       reply({ ok: true })
     } catch (e) {
       console.error('[battle:start-practice]', e)

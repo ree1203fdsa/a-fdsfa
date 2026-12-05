@@ -7,6 +7,7 @@ import type { Group } from 'three'
 import { WEAPON_INFO, WEAPON_TYPES, type WeaponType } from '@shared/constants'
 import { checkWeaponName } from '@shared/text'
 import { computeStats, type ModelParams, type Stroke, type WeaponFeatures } from '@shared/weapon'
+import { playStyle } from '@shared/playstyle'
 import { PhoneSaveHint } from '@/components/PhoneSave'
 import { SpecialBox, StatBars } from '@/components/StatBars'
 import { Button, cx, IconButton, Modal, Pill, Spinner } from '@/components/ui'
@@ -68,6 +69,7 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
   const [name, setName] = useState(initialName)
   const today = useTodayTheme() ?? themeOf()
   const [themed, setThemed] = useState(false)
+  const [showcase, setShowcase] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<{ id: number; tutorialCoins: number; discovered: string[] } | null>(null)
   const [needPick, setNeedPick] = useState(false)
@@ -133,7 +135,7 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
     setSaving(true)
     try {
       const r = await api.post<{ weapon: { id: number }; tutorialCoins: number; discovered: string[]; themeCoins?: number }>('/weapons', {
-        name: finalName, type, strokes, paperId, previewPng: renderPng(strokes, paperId, 256), modelParams: params, theme: themed,
+        name: finalName, type, strokes, paperId, previewPng: renderPng(strokes, paperId, 256), modelParams: params, theme: themed, showcase,
       })
       if (r.themeCoins) toast.coin(`${today.emoji} 오늘의 주제 완성! 🪙 +${r.themeCoins}`)
       sfx.success()
@@ -269,11 +271,19 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
               <span className="block text-xs text-dim">처음 한 번 🪙{THEME_REWARD.createCoins} · 오늘 이 무기로 싸우면 코인 1.5배 + ⭐1</span>
             </span>
           </label>
+          {themed && (
+            <label className="-mt-1 flex cursor-pointer items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm">
+              <input type="checkbox" checked={showcase} onChange={(e) => setShowcase(e.target.checked)} className="size-4 accent-[#ffd23f]" />
+              🖼️ 오늘의 주제 전시관에 올려서 투표 받기
+            </label>
+          )}
+          <p className="rounded-xl bg-[#5cb6ff]/15 px-3 py-2 text-xs">👀 지금은 <b>미리보기</b>예요. 보관함에 넣기 전까지는 저장되지 않아요. 마음에 안 들면 <b>✏️ 다시 그리기</b>로 돌아가도 그림은 그대로 남아 있어요.</p>
           <div>
             <p className="mb-1 text-xs font-bold text-dim">무기 종류 (바꾸면 능력치가 달라져요)</p>
             <TypePicker value={type} onChange={setType} compact />
           </div>
           {stats && <StatBars stats={stats} />}
+          {stats && <StyleBox type={type} stats={stats} />}
           <SpecialBox type={type} />
           <details className="rounded-xl bg-white/5 p-3">
             <summary className="cursor-pointer text-sm font-bold">🛠️ 모양 보정하기</summary>
@@ -322,6 +332,19 @@ export default function ConvertStep({ strokes, paperId, initialName, initialType
           <Button onClick={() => nav('/inventory')}>보관함 보기</Button>
         </div>
       </Modal>
+    </div>
+  )
+}
+
+/** 숫자를 플레이 방식으로: 어떤 무기인지, 어떻게 싸우면 좋은지, 연습장에서 뭘 해 볼지 */
+function StyleBox({ type, stats }: { type: WeaponType; stats: { attack: number; speed: number; area: number; range: number; weight: number; defense: number } }) {
+  const st = playStyle(type, stats)
+  return (
+    <div className="rounded-xl border border-[#ffd23f]/40 bg-[#ffd23f]/10 p-3">
+      <p className="font-display text-lg">{st.emoji} {st.tag}</p>
+      <p className="text-sm">{st.desc}</p>
+      {st.tips.map((t) => <p key={t} className="mt-0.5 text-xs text-dim">• {t}</p>)}
+      <p className="mt-1.5 rounded-lg bg-black/25 px-2 py-1.5 text-xs"><b className="text-[#ffd23f]">🎯 추천 연습</b> {st.goal}</p>
     </div>
   )
 }
