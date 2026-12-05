@@ -150,8 +150,9 @@ export function Character({
     // Battle animation driven by the server's action state.
     const moving = Math.min(1, pose.speed / 4)
     const stride = Math.sin(t * (pose.act === 'run' ? 14 : 10)) * 0.7 * moving
-    if (legL.current) legL.current.rotation.x = stride
-    if (legR.current) legR.current.rotation.x = -stride
+    const sliding = pose.act === 'slide'
+    if (legL.current) legL.current.rotation.x = sliding ? 1.25 : stride
+    if (legR.current) legR.current.rotation.x = sliding ? 0.6 : -stride
     if (armL.current) armL.current.rotation.x = -stride * 0.6
     if (cape.current) cape.current.rotation.x = 0.12 + moving * 0.5 + Math.sin(t * 6) * 0.05
     let arm = pose.ranged ? -1.4 : -0.55 + stride * 0.3
@@ -177,9 +178,9 @@ export function Character({
     if (root.current) {
       const dead = pose.act === 'dead'
       const spin = pose.act === 'special' && !pose.ranged ? Math.min(1, a / 0.5) * Math.PI * 2 : 0
-      root.current.rotation.x += ((dead ? -Math.PI / 2 : pose.act === 'dodge' ? -0.5 : 0) - root.current.rotation.x) * 0.25
+      root.current.rotation.x += ((dead ? -Math.PI / 2 : pose.act === 'dodge' ? -0.5 : sliding ? 0.75 : 0) - root.current.rotation.x) * 0.3
       root.current.rotation.y = spin
-      root.current.position.y = dead ? 0.25 : 0
+      root.current.position.y += ((dead ? 0.25 : sliding ? -0.38 : 0) - root.current.position.y) * 0.3
     }
     if (body.current) body.current.position.y = pose.act === 'stun' ? Math.sin(t * 20) * 0.03 : 0
   })

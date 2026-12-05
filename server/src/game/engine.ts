@@ -1,6 +1,6 @@
 import { live } from '../services/config.ts'
 import {
-  COMBO_WINDOW, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
+  COMBO_WINDOW, SLIDE_COOLDOWN, SLIDE_SPEED, SLIDE_TIME, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
   SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
   type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES, PAINT_GRID, type BattleRule } from '../../../shared/battle.ts'
 import type { AiDifficulty, Team, WeaponType } from '../../../shared/constants.ts'
@@ -32,6 +32,9 @@ export interface Fighter {
   dodgeReadyAt: number
   dodgeDir: [number, number]
   dashUntil: number
+  slideUntil: number
+  slideReadyAt: number
+  slideDir: [number, number]
   dashHit: Set<string>
   buffUntil: number
   shieldUntil: number
@@ -82,10 +85,10 @@ export class Battle {
   mutator: string | null = null
   story: number | null = null
   ranked: 'pvp' | 'bot' | null = null
-  /** 무기 밸런스·AI (the live settings, or the preview ones for test battles) */
+  /** 臾닿린 諛몃윴?ㅒ텮I (the live settings, or the preview ones for test battles) */
   tuning!: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> }
   private bossSlamAt = 6
-  /** 색칠 땅따먹기 board: 0 empty, 1 RED, 2 BLUE */
+  /** ?됱튌 ?낅뵲癒밴린 board: 0 empty, 1 RED, 2 BLUE */
   paint: Uint8Array
   private paintCount = { RED: 0, BLUE: 0 }
   private ticks = 0
@@ -107,13 +110,13 @@ export class Battle {
     this.rule = opts.rule ?? 'team'
     this.paint = new Uint8Array(PAINT_GRID * PAINT_GRID)
     const spawnIdx = { RED: 0, BLUE: 0 }
-    // 보스 레이드: the boss gets more health for every player it faces
+    // 蹂댁뒪 ?덉씠?? the boss gets more health for every player it faces
     const heroes = opts.players.filter((p) => !p.boss && p.team === 'RED').length
     const maxHpFor = (p: BattlePlayerInfo) => (p.boss ? MAX_HP * (4 + heroes * 3) : opts.mutator === 'giant' ? MAX_HP * 2 : MAX_HP)
     this.fighters = opts.players.map((p) => {
       const [sx, sz] = this.map.spawns[p.team][spawnIdx[p.team]++ % this.map.spawns[p.team].length]
       const prof = combatProfile(p.weapon.type, p.weapon.stats, specialBonus(toolsUsed(p.weapon.strokes)))
-      // 무기 밸런스 (관리자 설정): damage / speed multipliers per weapon type
+      // 臾닿린 諛몃윴??(愿由ъ옄 ?ㅼ젙): damage / speed multipliers per weapon type
       const bal = this.tuning.balance[p.weapon.type]
       if (bal) { prof.damage *= bal.damage ?? 1; prof.moveMul *= bal.speed ?? 1; prof.cooldown /= bal.speed ?? 1 }
       if (opts.mutator === 'speed') { prof.moveMul *= 1.4; prof.cooldown /= 1.4 }
@@ -125,7 +128,7 @@ export class Battle {
         hp: maxHpFor(p), sp: 0, alive: true, maxHp: maxHpFor(p),
         input: { ...EMPTY_INPUT, yaw: p.team === 'RED' ? 0 : Math.PI }, prev: { ...EMPTY_INPUT, yaw: p.team === 'RED' ? 0 : Math.PI },
         attackHeldSince: null, cooldownUntil: 0, combo: 0, lastAttackAt: -9, act: 'idle', actAt: 0, stunUntil: 0,
-        dodgeUntil: 0, dodgeReadyAt: 0, dodgeDir: [0, 0], dashUntil: 0, dashHit: new Set(), buffUntil: 0, shieldUntil: 0,
+        dodgeUntil: 0, dodgeReadyAt: 0, dodgeDir: [0, 0], dashUntil: 0, slideUntil: 0, slideReadyAt: 0, slideDir: [0, 0], dashHit: new Set(), buffUntil: 0, shieldUntil: 0,
         burst: { left: 0, next: 0 }, ammo: prof.magazine, reloadUntil: 0, kills: 0, deaths: 0, damage: 0,
         connected: true, inputs: 0, inputWindow: { start: 0, count: 0 }, lastActiveAt: 0, respawnAt: 0,
       } satisfies Fighter
@@ -156,7 +159,7 @@ export class Battle {
     if (++f.inputWindow.count > 60) return
     f.input = input
     f.inputs++
-    if (input.mx || input.mz || input.attack || input.block || input.jump || input.special || input.dodge) f.lastActiveAt = this.time
+    if (input.mx || input.mz || input.attack || input.block || input.jump || input.special || input.dodge || input.slide) f.lastActiveAt = this.time
   }
 
   private lastEmote = new Map<string, number>()
@@ -178,7 +181,7 @@ export class Battle {
     this.events.push({ e: connected ? 'reconnect' : 'disconnect', who: id })
   }
 
-  /** Paints the floor around (x, z) in a team's colour (색칠 땅따먹기). */
+  /** Paints the floor around (x, z) in a team's colour (?됱튌 ?낅뵲癒밴린). */
   paintAt(x: number, z: number, r: number, team: Team) {
     if (this.rule !== 'paint') return
     const half = this.map.half
@@ -214,7 +217,7 @@ export class Battle {
     return s
   }
 
-  // ── main loop ──
+  // ?? main loop ??
   private tick() {
     if (this.ended) return
     try {
@@ -231,7 +234,7 @@ export class Battle {
     this.ticks++
     for (const f of this.fighters) if (f.info.bot && f.alive) this.hooks.think?.(this, f)
     for (const f of this.fighters) this.updateFighter(f)
-    // 보스 레이드: the boss slams the ground every few seconds
+    // 蹂댁뒪 ?덉씠?? the boss slams the ground every few seconds
     if (this.rule === 'raid') {
       for (const b of this.fighters) {
         if (!b.info.boss || !b.alive || this.time < this.bossSlamAt) continue
@@ -244,7 +247,7 @@ export class Battle {
       for (const f of this.fighters) {
         // walking paints the floor; knocked-out players come back after 3 seconds
         if (f.alive && f.y < 0.4) this.paintAt(f.x, f.z, 1.25, f.team)
-        // 펫 splashes paint around its owner every 5 seconds
+        // ??splashes paint around its owner every 5 seconds
         if (f.alive && this.ticks % (5 * TICK_HZ) === 0 && f.info.look.some((l) => l.slot === 'pet')) { this.paintAt(f.x + 1, f.z + 1, 1.8, f.team); this.events.push({ e: 'special', who: f.id, kind: 'paint_bomb', x: f.x + 1, z: f.z + 1, r: 1.8 }) }
         if (!f.alive && f.respawnAt && this.time >= f.respawnAt) this.respawn(f)
       }
@@ -282,7 +285,18 @@ export class Battle {
       this.setAct(f, 'dodge')
     }
 
-    // attacks: tap = normal on release, hold ≥ STRONG_HOLD then release = strong
+    // 誘몃걚?ъ?湲? only from the ground, in the move direction (or facing when standing still)
+    if (!stunned && inp.slide && !prev.slide && now >= f.slideReadyAt && now >= f.dodgeUntil && f.y <= 0.001) {
+      const len = Math.hypot(inp.mx, inp.mz)
+      f.slideDir = len > 0.1 ? [inp.mx / len, inp.mz / len] : [-Math.sin(f.yaw), -Math.cos(f.yaw)]
+      f.slideUntil = now + SLIDE_TIME
+      f.slideReadyAt = now + SLIDE_COOLDOWN
+      this.setAct(f, 'slide')
+    }
+    // jumping out of a slide keeps the speed (slide-jump)
+    if (now < f.slideUntil && inp.jump && !prev.jump) f.slideUntil = now
+
+    // attacks: tap = normal on release, hold ??STRONG_HOLD then release = strong
     if (!stunned && now >= f.dodgeUntil) {
       if (inp.attack && !prev.attack) f.attackHeldSince = now
       if (!inp.attack && prev.attack && f.attackHeldSince !== null) {
@@ -305,6 +319,11 @@ export class Battle {
       const sp = DODGE_DISTANCE / DODGE_TIME
       f.vx = f.dodgeDir[0] * sp
       f.vz = f.dodgeDir[1] * sp
+    } else if (now < f.slideUntil) {
+      const k = (f.slideUntil - now) / SLIDE_TIME // 1 ??0: slows down as it goes
+      const sp = SLIDE_SPEED * (0.3 + 0.7 * k) * (onIce(this.map, f.x, f.z) ? 1.25 : 1)
+      f.vx = f.slideDir[0] * sp
+      f.vz = f.slideDir[1] * sp
     } else if (now < f.dashUntil) {
       f.vx = -Math.sin(f.yaw) * 20
       f.vz = -Math.cos(f.yaw) * 20
@@ -333,6 +352,7 @@ export class Battle {
     // animation state
     if (stunned) this.setAct(f, 'stun')
     else if (now < f.dodgeUntil) this.setAct(f, 'dodge')
+    else if (now < f.slideUntil) this.setAct(f, 'slide')
     else if (now - f.actAt < 0.35 && ['attack', 'strong', 'special'].includes(f.act)) { /* keep swing animation */ }
     else if (blocking) this.setAct(f, 'block')
     else if (Math.hypot(f.vx, f.vz) > 0.6) this.setAct(f, inp.run ? 'run' : 'move')
@@ -382,7 +402,7 @@ export class Battle {
   }
 
   private meleeArc(f: Fighter, reach: number, arc: number, dmg: number, crit: boolean) {
-    // a swing paints the floor in front of you (색칠 땅따먹기)
+    // a swing paints the floor in front of you (?됱튌 ?낅뵲癒밴린)
     this.paintAt(f.x - Math.sin(f.yaw) * reach * 0.6, f.z - Math.cos(f.yaw) * reach * 0.6, Math.max(1, reach * 0.55), f.team)
     for (const o of this.enemiesOf(f)) {
       const dx = o.x - f.x, dz = o.z - f.z
@@ -646,7 +666,7 @@ export class Battle {
     const blueAlive = this.fighters.some((f) => f.team === 'BLUE' && f.alive)
     if (!redAlive || !blueAlive) return this.finish(!redAlive && !blueAlive ? 'DRAW' : redAlive ? 'RED' : 'BLUE', 'elimination')
     if (this.time >= this.durationSec) {
-      // 보스 레이드: if the boss is still standing when time runs out, the players lose
+      // 蹂댁뒪 ?덉씠?? if the boss is still standing when time runs out, the players lose
       if (this.rule === 'raid') return this.finish(this.fighters.some((f) => f.info.boss && f.alive) ? 'BLUE' : 'RED', 'time')
       const s = this.score()
       this.finish(s.RED === s.BLUE ? 'DRAW' : s.RED > s.BLUE ? 'RED' : 'BLUE', 'time')

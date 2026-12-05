@@ -12,14 +12,14 @@ export interface ControlState {
   mouseAttack: boolean
   mouseBlock: boolean
   stick: { x: number; y: number }
-  touch: { attack: boolean; block: boolean; jump: boolean; run: boolean; special: boolean; dodge: boolean }
+  touch: { attack: boolean; block: boolean; jump: boolean; run: boolean; special: boolean; dodge: boolean; slide: boolean }
 }
 
 export function useBattleInput(enabled: boolean, initialYaw: number, canvas: () => HTMLElement | null) {
   const cam = useRef<CameraState>({ yaw: initialYaw, pitch: 0.25 })
   const ctl = useRef<ControlState>({
     keys: new Set(), mouseAttack: false, mouseBlock: false, stick: { x: 0, y: 0 },
-    touch: { attack: false, block: false, jump: false, run: false, special: false, dodge: false },
+    touch: { attack: false, block: false, jump: false, run: false, special: false, dodge: false, slide: false },
   })
   const seq = useRef(0)
 
@@ -92,6 +92,7 @@ export function useBattleInput(enabled: boolean, initialYaw: number, canvas: () 
         run: k('run') || c.touch.run || Boolean(settings?.autoRun),
         special: k('special') || c.touch.special,
         dodge: k('dodge') || c.touch.dodge,
+        slide: k('slide') || c.touch.slide,
       }
       socket.emit('battle:input', input)
     }, 1000 / TICK_HZ)

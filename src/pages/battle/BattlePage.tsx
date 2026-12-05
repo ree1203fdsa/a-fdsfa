@@ -340,7 +340,7 @@ function PcHint() {
   if (!show) return null
   return (
     <div className="pointer-events-none absolute bottom-24 left-1/2 w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-black/55 px-4 py-2 text-center text-xs text-white">
-      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · T 감정 표현 · Esc 마우스 풀기
+      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · C 미끄러지기 · T 감정 표현 · Esc 마우스 풀기
     </div>
   )
 }
@@ -356,7 +356,7 @@ function TouchControls({ ctl, cam }: { ctl: React.RefObject<ControlState>; cam: 
 
   const TONES: Record<string, string> = {
     attack: 'from-[#ff6b7c] to-[#e0203a]', special: 'from-[#c9a6ff] to-[#6a2ee0]', jump: 'from-[#5cb6ff] to-[#1565e0]',
-    dodge: 'from-[#7dff9a] to-[#2fbf55]', block: 'from-[#ffe27a] to-[#f5a400]',
+    dodge: 'from-[#7dff9a] to-[#2fbf55]', slide: 'from-[#7df3ff] to-[#1fa6c9]', block: 'from-[#ffe27a] to-[#f5a400]',
   }
   const hold = (key: keyof ControlState['touch'], label: string, size = 56) => (
     <button
@@ -418,7 +418,7 @@ function TouchControls({ ctl, cam }: { ctl: React.RefObject<ControlState>; cam: 
       </div>
       {/* buttons */}
       <div className={cx('absolute bottom-6 grid grid-cols-3 items-end gap-2', left ? 'left-6' : 'right-6')}>
-        {hold('special', '✨특수')}{hold('jump', '점프')}{hold('dodge', '회피')}
+        {hold('special', '✨특수')}{hold('jump', '점프')}{hold('dodge', '회피')}{hold('slide', '미끄럼')}
         {hold('block', '방어')}{hold('attack', '⚔️공격', 84)}<span />
       </div>
     </div>

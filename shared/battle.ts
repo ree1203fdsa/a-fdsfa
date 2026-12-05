@@ -14,6 +14,10 @@ export const GRAVITY = 22
 export const DODGE_DISTANCE = 4.5
 export const DODGE_TIME = 0.25
 export const DODGE_COOLDOWN = 2.5
+/** 미끄러지기 (C): a low, fast ground slide that slows down over its length. */
+export const SLIDE_TIME = 0.7
+export const SLIDE_SPEED = 14
+export const SLIDE_COOLDOWN = 1.1
 export const STRONG_HOLD = 0.55
 export const COMBO_WINDOW = 1.2
 
@@ -31,6 +35,7 @@ export interface BattleInput {
   run: boolean
   special: boolean
   dodge: boolean
+  slide?: boolean
 }
 
 export interface BattleWeaponInfo {
@@ -101,7 +106,7 @@ export interface PlayerSnap {
   sp: number
   alive: boolean
   /** Animation state flags. */
-  act: 'idle' | 'move' | 'run' | 'attack' | 'strong' | 'block' | 'dodge' | 'special' | 'stun' | 'dead'
+  act: 'idle' | 'move' | 'run' | 'attack' | 'strong' | 'block' | 'dodge' | 'slide' | 'special' | 'stun' | 'dead'
   /** Seconds since current action started (for animation). */
   at: number
   ammo: number
@@ -178,6 +183,6 @@ export function sanitizeInput(raw: unknown): BattleInput | null {
   if (len > 1) { mx /= len; mz /= len }
   return {
     seq: Math.floor(num(r.seq)), mx, mz, yaw: num(r.yaw) % (Math.PI * 2),
-    attack: r.attack === true, block: r.block === true, jump: r.jump === true, run: r.run === true, special: r.special === true, dodge: r.dodge === true,
+    attack: r.attack === true, block: r.block === true, jump: r.jump === true, run: r.run === true, special: r.special === true, dodge: r.dodge === true, slide: r.slide === true,
   }
 }
