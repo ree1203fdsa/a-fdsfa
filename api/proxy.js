@@ -41,6 +41,9 @@ function forward(ip, req, body) {
     const headers = {}
     for (const [k, v] of Object.entries(req.headers)) if (!HOP.has(k.toLowerCase())) headers[k] = v
     headers.host = `${HOST}:${PORT}`
+    // Funnel overwrites X-Forwarded-For with this relay's address, so pass the player's own.
+    const client = String(req.headers['x-real-ip'] ?? req.headers['x-vercel-forwarded-for'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
+    if (client) headers['x-cw-client-ip'] = client
     if (body.length) headers['content-length'] = String(body.length)
     const r = https.request({
       host: HOST, servername: HOST, port: PORT, method: req.method, path: req.url, headers,

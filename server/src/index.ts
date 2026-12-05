@@ -34,6 +34,15 @@ const app = express()
 // rate limits key on the real player address instead of Vercel's.
 app.set('trust proxy', 2)
 app.disable('x-powered-by')
+// Tailscale Funnel replaces X-Forwarded-For with the Vercel relay's address, so every player
+// looked like the same few AWS addresses (shared rate limits, false "new device" alerts).
+// The relay (api/proxy.js) passes the player's own address in x-cw-client-ip.
+const IP_RE = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,45}$/i
+app.use((req, _res, next) => {
+  const ip = String(req.headers['x-cw-client-ip'] ?? '').trim()
+  if (ip && IP_RE.test(ip)) Object.defineProperty(req, 'ip', { value: ip, configurable: true })
+  next()
+})
 const jsonSmall = express.json({ limit: '1.5mb' })
 const jsonLarge = express.json({ limit: '9mb' })
 app.use((req, res, next) => (req.path === '/api/phone/send' ? jsonLarge : jsonSmall)(req, res, next))
