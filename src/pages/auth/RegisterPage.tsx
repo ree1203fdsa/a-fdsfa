@@ -1,3 +1,4 @@
+import { savedInvite } from '@/lib/invite'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Check, Field, Modal, PasswordField } from '@/components/ui'
@@ -55,7 +56,7 @@ export default function RegisterPage() {
     setLoading(true)
     try {
       const r = await api.post<{ user: Me; recoveryCode: string }>('/auth/register', {
-        username, nickname, password: form.password, passwordConfirm: form.passwordConfirm, agreeTerms, agreePrivacy,
+        username, nickname, password: form.password, passwordConfirm: form.passwordConfirm, agreeTerms, agreePrivacy, invite: savedInvite(),
       })
       sfx.success()
       setPending(r.user)

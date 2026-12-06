@@ -40,6 +40,7 @@ const NAV: [string, string, string, string][] = [
   ['/admin/sheets', '📗', '데이터 시트', 'server'],
   ['/admin/system', '🧰', '백업·일정·기록·보안', 'server'],
   ['/admin/safety', '🎚️', '스위치·안전·오류', 'server'],
+  ['/admin/owner', '👑', '모든 설정 (ree1203 전용)', 'owner'],
 ]
 
 export function AdminLayout() {
@@ -56,7 +57,8 @@ export function AdminLayout() {
   if (q.isLoading) return <div className="bg-arena h-[100dvh]"><Loading /></div>
   const admin = q.data?.admin
   if (!admin) return <Navigate to="/admin/login" replace />
-  const allowed = NAV.filter((n) => admin.permissions.includes(n[3]))
+  const owner = admin.role === 'SUPER_ADMIN' && admin.username === 'ree1203'
+  const allowed = NAV.filter((n) => (n[3] === 'owner' ? owner : admin.permissions.includes(n[3])))
   return (
     <div className="flex min-h-[100dvh] bg-[#0f1336] text-text">
       <aside className={cx('fixed inset-y-0 left-0 z-40 w-60 shrink-0 flex-col border-r border-white/10 bg-[#141a4a] p-3 lg:static lg:flex', open ? 'flex' : 'hidden')}>

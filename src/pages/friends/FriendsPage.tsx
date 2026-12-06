@@ -69,6 +69,7 @@ export default function FriendsPage() {
             { value: 'blocked', label: '차단' },
           ]}
         />
+        <InviteBox />
         {q.isLoading ? <Loading /> : q.isError ? <ErrorBox error={q.error} onRetry={() => void q.refetch()} /> : tab === 'list' ? (
           <>
             {!d!.friends.length ? <Empty icon="👫" title="아직 친구가 없어요">"친구 찾기"에서 닉네임으로 찾아보세요.</Empty> : d!.friends.map((f) => (
@@ -186,5 +187,28 @@ function Search({ onDone }: { onDone: () => void }) {
         } />
       ))}
     </div>
+  )
+}
+
+/** 친구 초대: share my link; both of us get a reward after the friend's first battle. */
+function InviteBox() {
+  const q = useQuery({ queryKey: ['invite'], queryFn: () => api.get<{ code: string; joined: number; rewarded: number; max: number; coins: number; gems: number }>('/auth/invite') })
+  if (!q.data) return null
+  const d = q.data
+  const link = `${location.origin}/register?invite=${d.code}`
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ title: '컬러워즈', text: '내가 그린 무기로 같이 싸우자!', url: link })
+      else { await navigator.clipboard.writeText(link); toast.success('초대 링크를 복사했어요!') }
+    } catch { /* closed the share sheet */ }
+  }
+  return (
+    <section className="panel cut-lg flex flex-wrap items-center gap-3 p-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">🎁 친구 초대하기</p>
+        <p className="text-xs text-dim">친구가 이 링크로 가입해서 첫 판을 끝내면 둘 다 🪙{d.coins} · 💎{d.gems}! (가입 {d.joined}명 · 보상 {Math.min(d.rewarded, d.max)}/{d.max})</p>
+      </div>
+      <Button size="sm" onClick={share}>🔗 초대 링크 보내기</Button>
+    </section>
   )
 }

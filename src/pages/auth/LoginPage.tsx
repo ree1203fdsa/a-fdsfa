@@ -1,3 +1,4 @@
+import { savedInvite } from '@/lib/invite'
 import { useEffect, useState, type FormEvent } from 'react'
 import { googleError, googleIdToken, googleRedirectToken } from '@/lib/firebaseLink'
 import { Modal } from '@/components/ui'
@@ -68,7 +69,7 @@ export default function LoginPage() {
     if (!gToken) return
     setLoading(true)
     try {
-      const r = await api.post<{ user: Me; recoveryCode: string; username: string }>('/auth/google/register', { idToken: gToken, nickname: gName.trim(), agreeTerms: agree, agreePrivacy: agree })
+      const r = await api.post<{ user: Me; recoveryCode: string; username: string }>('/auth/google/register', { idToken: gToken, nickname: gName.trim(), agreeTerms: agree, agreePrivacy: agree, invite: savedInvite() })
       setGToken(null)
       setRecovery({ code: r.recoveryCode, username: r.username })
       setUser(r.user)

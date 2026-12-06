@@ -438,7 +438,7 @@ function LobbyChat() {
                 {m.nickname}
               </button>
               <StaffBadge show={m.staff} />
-              <span className="text-white/90">: {m.text}</span>
+              <span className="text-white/90" translate="no">: {m.text}</span>
             </p>
           ))}
         </div>

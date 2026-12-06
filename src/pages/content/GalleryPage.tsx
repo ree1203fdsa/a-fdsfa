@@ -1,3 +1,4 @@
+import { ReportButton } from '@/components/ReportButton'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -86,6 +87,7 @@ export default function GalleryPage() {
                     <p className="truncate text-sm font-bold">{w.name}</p>
                     <p className="truncate text-xs text-dim">{w.ownerTitle && <span className="text-[#ffd23f]">「{w.ownerTitle}」</span>}{w.owner}</p>
                   </div>
+                  {!w.mine && <ReportButton targetType="WEAPON" targetId={`gallery:${w.id}`} context={`전시관: ${w.name} (${w.owner})`} label="🚨" className="text-sm" />}
                   <button onClick={() => like(w)} disabled={w.mine} className={cx('rounded-full px-2 py-1 text-sm font-bold', w.liked ? 'bg-[#ff4d6d] text-white' : 'bg-white/10')}>{w.liked ? '❤️' : '🤍'} {w.likes}</button>
                 </div>
               </div>

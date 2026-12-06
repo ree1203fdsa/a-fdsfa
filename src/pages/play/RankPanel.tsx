@@ -23,6 +23,17 @@ export function RankPanel() {
   const q = useQuery({ queryKey: ['rank'], queryFn: () => api.get<RankData>('/rank'), refetchInterval: 20_000 })
   const [searching, setSearching] = useState(false)
   const [secs, setSecs] = useState(0)
+  const [watch, setWatch] = useState(() => localStorage.getItem('cw:rankWatch') === '1')
+  function toggleWatch() {
+    const on = !watch
+    setWatch(on)
+    localStorage.setItem('cw:rankWatch', on ? '1' : '0')
+    getSocket().emit('rank:watch', { on })
+    toast.info(on ? '랭크전 상대를 찾는 사람이 생기면 알려 드릴게요.' : '알림을 껐어요.')
+  }
+  function botNow() {
+    getSocket().emit('rank:bot-now', {}, (r: { ok: boolean }) => { if (!r.ok) toast.error('조금만 더 기다려 주세요.') })
+  }
 
   useEffect(() => {
     const s = getSocket()
@@ -62,9 +73,16 @@ export function RankPanel() {
           <div className="space-y-2">
             <p className="animate-pulse font-display text-xl">🔍 비슷한 실력의 상대를 찾는 중... {secs}초</p>
             <p className="text-xs text-dim">30초 안에 상대가 없으면 같은 티어의 AI와 붙어요 (점수 절반).</p>
-            <Button variant="secondary" onClick={cancel}>그만 찾기</Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {secs >= 10 && <Button onClick={botNow}>🤖 지금 바로 AI와 하기</Button>}
+              <Button variant="secondary" onClick={cancel}>그만 찾기</Button>
+            </div>
           </div>
         ) : <Button size="xl" className="w-full" onClick={search}>🏆 빠른 대전 시작</Button>}
+        <label className="flex cursor-pointer items-center justify-center gap-2 text-sm">
+          <input type="checkbox" checked={watch} onChange={toggleWatch} />
+          다른 사람이 랭크전 상대를 찾으면 알려 주기
+        </label>
         <p className="text-xs text-dim">1대1 · 이기면 +30, 지면 -18 (브론즈는 더 많이 오르고 덜 내려가요) · <b className="text-bad">중간에 나가면 진 것으로 처리돼요</b></p>
       </section>
       <section className="panel cut-lg p-4">

@@ -219,7 +219,7 @@ function MyGuildView({ g }: { g: MyGuild }) {
               <div key={m.id} className={cx('flex', m.userId === myId && 'justify-end')}>
                 <div className={cx('max-w-[80%] rounded-2xl px-3 py-1.5', m.userId === myId ? 'bg-[#2e86ff]' : 'bg-white/10')}>
                   {m.userId !== myId && <p className="text-[11px] font-bold text-[#ffd23f]">{m.nickname}</p>}
-                  <p className="break-words text-sm">{m.text}</p>
+                  <p className="break-words text-sm" translate="no">{m.text}</p>
                 </div>
               </div>
             ))}

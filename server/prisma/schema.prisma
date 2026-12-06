@@ -20,6 +20,9 @@ model User {
   emailVerified    Boolean   @default(false)
   /// 구글 로그인: Firebase uid of the linked Google account
   googleUid        String?
+  /// 친구 초대: who invited this player, and whether the first-game reward was paid
+  invitedBy        Int?
+  inviteRewarded   Boolean   @default(false)
   level            Int       @default(1)
   xp               Int       @default(0)
   coins            Int       @default(0)

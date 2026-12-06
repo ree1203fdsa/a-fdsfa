@@ -1,3 +1,4 @@
+import { inviteCode, inviterFromCode } from '../../shared/invite.ts'
 import { adminLoginWatch, comebackGift } from './services/monitor.ts'
 import { live } from './services/config.ts'
 import { googleFromToken, verifiedEmailFromToken } from './services/firebaseAuth.ts'
@@ -209,6 +210,24 @@ authRouter.post('/check-nickname', rateLimit('check', 60, 60_000), async (req, r
   res.json({ available: !exists, message: exists ? '이미 사용 중인 닉네임이에요.' : '사용할 수 있는 닉네임이에요.' })
 })
 
+/** 친구 초대 code → the inviter's id, if that account exists and is active. */
+async function validInviter(code?: string) {
+  const id = code ? inviterFromCode(code) : null
+  if (!id) return null
+  const u = await prisma.user.findUnique({ where: { id }, select: { status: true } })
+  return u && u.status === 'ACTIVE' ? id : null
+}
+
+/** 친구 초대: my link and how many friends joined with it. */
+authRouter.get('/invite', requireUser, async (req, res) => {
+  const id = req.user!.id
+  const [joined, rewarded] = await Promise.all([
+    prisma.user.count({ where: { invitedBy: id } }),
+    prisma.user.count({ where: { invitedBy: id, inviteRewarded: true } }),
+  ])
+  res.json({ code: inviteCode(id), joined, rewarded, max: live.tuning.inviteMax, coins: live.tuning.inviteCoins, gems: live.tuning.inviteGems })
+})
+
 authRouter.post('/register', rateLimit('register', 10, 3600_000), async (req, res) => {
   const body = parse(z.object({
     username: z.string().trim().toLowerCase(),
@@ -217,6 +236,7 @@ authRouter.post('/register', rateLimit('register', 10, 3600_000), async (req, re
     passwordConfirm: z.string(),
     agreeTerms: z.literal(true, { message: '이용약관에 동의해 주세요.' }),
     agreePrivacy: z.literal(true, { message: '개인정보 처리 안내에 동의해 주세요.' }),
+    invite: z.string().max(20).optional(),
   }), req.body)
   const e = checkUsername(body.username) ?? checkNickname(body.nickname) ?? checkPassword(body.password, body.username)
   if (e) throw bad(e)
@@ -231,7 +251,7 @@ authRouter.post('/register', rateLimit('register', 10, 3600_000), async (req, re
   const user = await prisma.$transaction(async (tx) => {
     const u = await tx.user.create({
       data: {
-        username: body.username, nickname: body.nickname,
+        username: body.username, nickname: body.nickname, invitedBy: await validInviter(body.invite),
         passwordHash: await bcrypt.hash(body.password, 10), recoveryCodeHash: sha256(code),
         settings: JSON.stringify({ bgm: 60, sfx: 80, quality: 'medium', sensitivity: 1, language: 'ko', brightness: 100, notifications: true }),
       },
@@ -325,7 +345,7 @@ authRouter.post('/google', rateLimit('login', 30, 10 * 60_000), async (req, res)
 /** Makes a new account for a Google sign-in (only a nickname is needed). */
 authRouter.post('/google/register', rateLimit('register', 10, 3600_000), async (req, res) => {
   const body = parse(z.object({
-    idToken: z.string().max(4096), nickname: z.string().trim(),
+    idToken: z.string().max(4096), nickname: z.string().trim(), invite: z.string().max(20).optional(),
     agreeTerms: z.literal(true, { message: '이용약관에 동의해 주세요.' }),
     agreePrivacy: z.literal(true, { message: '개인정보 처리 안내에 동의해 주세요.' }),
   }), req.body)
@@ -344,7 +364,7 @@ authRouter.post('/google/register', rateLimit('register', 10, 3600_000), async (
   const user = await prisma.$transaction(async (tx) => {
     const u = await tx.user.create({
       data: {
-        username, nickname: body.nickname, googleUid: g.uid, ...(emailFree ? { email: g.email, emailVerified: true } : {}),
+        username, nickname: body.nickname, googleUid: g.uid, invitedBy: await validInviter(body.invite), ...(emailFree ? { email: g.email, emailVerified: true } : {}),
         // no password: this account signs in with Google (a password can be set later in settings)
         passwordHash: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10), recoveryCodeHash: sha256(code),
         settings: JSON.stringify({ bgm: 60, sfx: 80, quality: 'medium', sensitivity: 1, language: 'ko', brightness: 100, notifications: true }),

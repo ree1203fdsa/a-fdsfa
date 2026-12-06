@@ -187,7 +187,7 @@ function RoomChat() {
       <h3 className="mb-2 font-display">💬 대기실 채팅</h3>
       <div ref={box} className="flex-1 space-y-1 overflow-y-auto text-sm scrollbar-thin">
         {chat.map((c) => (
-          <p key={c.id} className={c.system ? 'text-xs text-accent' : ''}>{c.system ? `📢 ${c.text}` : <><b>{c.nickname}</b>: {c.text}</>}</p>
+          <p key={c.id} className={c.system ? 'text-xs text-accent' : ''}>{c.system ? `📢 ${c.text}` : <span translate="no"><b>{c.nickname}</b>: {c.text}</span>}</p>
         ))}
       </div>
       <form onSubmit={send} className="mt-2 flex gap-2">

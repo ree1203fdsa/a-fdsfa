@@ -9,7 +9,6 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { MAX_PREVIEW_BYTES, TOOL_BY_ID, WEAPON_TYPES, type WeaponType } from '../../../shared/constants.ts'
 import { checkWeaponName } from '../../../shared/text.ts'
-import { FREE_ERASER_WEAPONS } from '../../../shared/playstyle.ts'
 import {
   analyzeStrokes, autoModelParams, classify, computeStats, sanitizeModelParams, toolsUsed, validateStrokes, type Stroke,
 } from '../../../shared/weapon.ts'
@@ -50,7 +49,7 @@ async function checkDrawing(db: Tx | typeof prisma, user: User, strokes: unknown
   const admin = adminPlay(user)
   const owned = new Set((await db.userItem.findMany({ where: { userId: user.id, quantity: { gt: 0 } }, select: { itemId: true } })).map((i) => i.itemId))
   // 첫 무기 몇 개는 지우개를 무료로 체험해요
-  if (user.weaponsCreated < FREE_ERASER_WEAPONS) owned.add('tool_eraser')
+  if (user.weaponsCreated < live.tuning.freeEraserWeapons) owned.add('tool_eraser')
   for (const t of used) {
     if (!admin && !owned.has(TOOL_BY_ID[t].itemId)) throw bad(`'${TOOL_BY_ID[t].name}'은(는) 아직 가지고 있지 않은 도구예요.`, 'TOOL_NOT_OWNED')
   }
@@ -71,7 +70,7 @@ weaponsRouter.get('/owned', async (req, res) => {
     papers: papers.map((p) => ({ id: p.id, name: p.name, unlockLevel: p.unlockLevel, unlocked: admin || p.unlockLevel <= req.user!.level })),
     level: admin ? 99 : req.user!.level,
     adminPlay: admin,
-    eraserTrialLeft: Math.max(0, FREE_ERASER_WEAPONS - req.user!.weaponsCreated),
+    eraserTrialLeft: Math.max(0, live.tuning.freeEraserWeapons - req.user!.weaponsCreated),
   })
 })
 

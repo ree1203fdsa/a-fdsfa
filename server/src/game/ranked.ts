@@ -13,23 +13,47 @@ import { botAvatar, botWeapon, inBattle, launchBattle, playerAvatar, playerLook,
  * 랭크전 matchmaking: players wait in one queue; two players whose RP are close enough are paired
  * (the allowed gap grows the longer they wait). After 30 seconds with nobody, an AI of the player's tier steps in.
  */
-interface Waiting { userId: number; rp: number; since: number }
+interface Waiting { userId: number; rp: number; since: number; botNow?: boolean }
 const queue = new Map<number, Waiting>()
 let ioRef: Server | null = null
 let timer: ReturnType<typeof setInterval> | null = null
-const BOT_AFTER_MS = 30_000
+/** Players who asked to hear when someone starts looking for a ranked match. */
+const watchers = new Map<number, number>() // userId → last time we told them
+const WATCH_GAP_MS = 120_000
 
 export function rankQueueSize() {
   return queue.size
 }
 export function joinRank(io: Server, userId: number, rp: number) {
   ioRef = io
+  const alone = ![...queue.keys()].some((id) => id !== userId)
   queue.set(userId, { userId, rp, since: Date.now() })
+  if (alone) tellWatchers(userId)
   timer ??= setInterval(() => void tick().catch((e) => console.error('[ranked]', e)), 2000)
   return queue.size
 }
 export function leaveRank(userId: number) {
   queue.delete(userId)
+}
+/** "Play the AI now" after waiting a while. */
+export function rankBotNow(userId: number) {
+  const w = queue.get(userId)
+  if (!w || Date.now() - w.since < live.tuning.rankBotNowSec * 1000) return false
+  w.botNow = true
+  void tick().catch((e) => console.error('[ranked]', e))
+  return true
+}
+export function watchRank(userId: number, on: boolean) {
+  if (on) { if (!watchers.has(userId)) watchers.set(userId, 0) } else watchers.delete(userId)
+}
+/** Someone started searching while nobody else was waiting: tell the players who asked. */
+function tellWatchers(except: number) {
+  const now = Date.now()
+  for (const [id, last] of watchers) {
+    if (id === except || queue.has(id) || inBattle(id) || now - last < WATCH_GAP_MS) continue
+    watchers.set(id, now)
+    emitToUser(id, 'rank:someone', {})
+  }
 }
 
 async function player(userId: number): Promise<BattlePlayerInfo | null> {
@@ -65,7 +89,7 @@ async function tick() {
   }
   // nobody close enough for a while: an AI of the same tier
   for (const w of [...queue.values()]) {
-    if (now - w.since < BOT_AFTER_MS || live.features.ranked === false) continue
+    if ((now - w.since < live.tuning.rankBotAfterSec * 1000 && !w.botNow) || live.features.ranked === false) continue
     queue.delete(w.userId)
     const p = await player(w.userId)
     if (!p) continue

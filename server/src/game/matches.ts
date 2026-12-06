@@ -2,8 +2,7 @@ import { STAGES } from '../../../shared/story.ts'
 import { MUTATOR_COIN_BONUS, evolveBonus, weeklyMutator } from '../../../shared/mutators.ts'
 import { bumpStats, checkAchievements } from '../routes/achievements.ts'
 import { rankDelta, tierOfRp } from '../../../shared/rank.ts'
-export const PRACTICE_CHALLENGE_SEC = 10
-import { joinRank, leaveRank } from './ranked.ts'
+import { joinRank, leaveRank, rankBotNow, watchRank } from './ranked.ts'
 import { live, FEATURE_OFF_MSG } from '../services/config.ts'
 import { queueSpot, tuningFor } from '../services/monitor.ts'
 import { kstDateKey } from '../../../shared/progression.ts'
@@ -189,7 +188,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
           },
         })
         // 랭크전 탈주: leaving, going AFK or disconnecting still counts as a loss for rank points
-        if (!valid && battle.ranked && !f.info.staff) {
+        if (!valid && battle.ranked && !f.info.staff && live.tuning.rankLeavePenalty) {
           const u0 = await tx.user.findUniqueOrThrow({ where: { id: p.userId! }, select: { rankPoints: true } })
           const after = Math.max(0, u0.rankPoints + rankDelta('LOSS', u0.rankPoints, battle.ranked === 'bot'))
           await tx.user.update({ where: { id: p.userId! }, data: { rankPoints: after, rankGames: { increment: 1 } } })
@@ -217,6 +216,7 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
         })
         const g = await grant(tx, p.userId!, `match:${battle.matchId}`, coins, xp, `${battle.mode === 'AI' ? 'AI 대전' : '친구 대전'} ${outcome === 'WIN' ? '승리' : outcome === 'LOSS' ? '참여' : '무승부'}`)
         await progress(tx, p.userId!, 'PLAY_GAMES', 1)
+        await payInvite(tx, p.userId!)
         if (battle.story && outcome === 'WIN') {
           const st = STAGES.find((x) => x.id === battle.story)
           const u1 = await tx.user.findUniqueOrThrow({ where: { id: p.userId! }, select: { storyCleared: true } })
@@ -321,7 +321,12 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     reply({ ok: true, rp: u?.rankPoints ?? 0 })
   })
   socket.on('rank:leave', () => leaveRank(userId))
-  socket.on('disconnect', () => leaveRank(userId))
+  socket.on('rank:bot-now', (_raw: unknown, ack?: (r: { ok: boolean }) => void) => {
+    const ok = rankBotNow(userId)
+    if (typeof ack === 'function') ack({ ok })
+  })
+  socket.on('rank:watch', (raw: unknown) => watchRank(userId, Boolean((raw as { on?: unknown } | null)?.on)))
+  socket.on('disconnect', () => { leaveRank(userId); watchRank(userId, false) })
 
   // 연습장: me vs three target dummies, 10 minutes, nothing recorded
   socket.on('battle:start-practice', async (_raw: unknown, ack?: (r: { ok: boolean; error?: string }) => void) => {
@@ -389,7 +394,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
     const b = cur && battles.get(cur.matchId)
     if (!cur || !b || !b.practice) return reply({ ok: false, error: '연습장에서만 할 수 있어요.' })
     if (b.challenge && b.time <= b.challenge.until + 0.5) return reply({ ok: false, error: '이미 도전 중이에요.' })
-    b.challenge = { who: cur.fighterId, until: b.time + 3 + PRACTICE_CHALLENGE_SEC, dmg: 0 }
+    b.challenge = { who: cur.fighterId, until: b.time + 3 + live.tuning.practiceChallengeSec, dmg: 0 }
     // the first 3 seconds are a countdown: damage only counts once the timer starts
     setTimeout(() => { if (b.challenge) b.challenge.dmg = 0 }, 3000)
     setTimeout(async () => {
@@ -408,7 +413,7 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       } catch {
         reply({ ok: true, score, best: score, record: false })
       }
-    }, (3 + PRACTICE_CHALLENGE_SEC) * 1000 + 150)
+    }, (3 + live.tuning.practiceChallengeSec) * 1000 + 150)
   })
 
   socket.on('battle:ready', () => {
@@ -493,4 +498,19 @@ function leftOrAbandon(b: Battle) {
   if (b.ended) return
   const humans = b.fighters.filter((f) => !f.info.bot)
   if (humans.every((f) => !f.connected)) b.finish('DRAW', 'abandon')
+}
+
+/** 친구 초대 보상: after the invited player's first finished battle, both get coins and gems (once). */
+async function payInvite(tx: Parameters<typeof grant>[0], userId: number) {
+  const u = await tx.user.findUnique({ where: { id: userId }, select: { invitedBy: true, inviteRewarded: true, nickname: true } })
+  if (!u?.invitedBy || u.inviteRewarded) return
+  await tx.user.update({ where: { id: userId }, data: { inviteRewarded: true } })
+  const paid = await tx.user.count({ where: { invitedBy: u.invitedBy, inviteRewarded: true } })
+  await grant(tx, userId, `invited:${userId}`, live.tuning.inviteCoins, 0, '친구 초대로 가입 보상')
+  await changeGems(tx, userId, live.tuning.inviteGems)
+  await notify(tx, userId, 'REWARD', `🎁 초대 보상: 🪙${live.tuning.inviteCoins} · 💎${live.tuning.inviteGems}`, '친구의 초대로 와서 첫 판을 끝냈어요!')
+  if (paid > live.tuning.inviteMax) return
+  await grant(tx, u.invitedBy, `invite:${userId}`, live.tuning.inviteCoins, 0, `친구 초대 (${u.nickname})`)
+  await changeGems(tx, u.invitedBy, live.tuning.inviteGems)
+  await notify(tx, u.invitedBy, 'REWARD', `🎁 ${u.nickname}님이 초대로 와서 첫 판을 했어요!`, `초대 보상 🪙${live.tuning.inviteCoins} · 💎${live.tuning.inviteGems}을 받았어요.`)
 }

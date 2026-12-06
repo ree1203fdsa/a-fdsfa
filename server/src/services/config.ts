@@ -75,6 +75,15 @@ export const live = {
   seasonClosed: [] as string[],
   guildWarDone: [] as string[],
   themeWinDone: [] as string[],
+  /** 조절 값: numbers that used to be fixed in the code (changed in 👑 모든 설정). */
+  tuning: {
+    inviteCoins: 300, inviteGems: 3, inviteMax: 10,
+    galleryHideReports: 3,
+    rankBotAfterSec: 30, rankBotNowSec: 10, rankLeavePenalty: true,
+    freeEraserWeapons: 3,
+    themeWinCoins: 500, themeWinGems: 5,
+    practiceChallengeSec: 10, practiceHpRegen: 20, practiceSpRegen: 14,
+  },
 }
 
 export const FEATURE_OFF_MSG = '지금은 잠시 쉬고 있는 기능이에요. 조금 뒤에 다시 와 주세요!'
@@ -88,13 +97,18 @@ export function clearConfigCache() {
 export function requireFeature(key: string) {
   if (live.features[key] === false) throw new HttpError(503, FEATURE_OFF_MSG, 'FEATURE_OFF')
 }
-type LiveKey = keyof typeof live
+export type LiveKey = keyof typeof live
+/** The values every live setting starts with (for "되돌리기 (처음 값)"). */
+export const LIVE_DEFAULTS: typeof live = JSON.parse(JSON.stringify(live))
 
 export async function loadLiveConfig() {
   const rows = await prisma.gameConfig.findMany({ where: { key: { startsWith: 'live.' } } })
   for (const r of rows) {
     const k = r.key.slice(5) as LiveKey
-    if (k in live) (live as Record<string, unknown>)[k] = parseJson(r.value, live[k])
+    if (!(k in live)) continue
+    const v = parseJson<unknown>(r.value, live[k])
+    const d = live[k] as unknown
+    ;(live as Record<string, unknown>)[k] = d && typeof d === 'object' && !Array.isArray(d) && v && typeof v === 'object' && !Array.isArray(v) ? { ...d, ...v } : v
   }
 }
 

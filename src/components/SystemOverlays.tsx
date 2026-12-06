@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { getSocket } from '@/lib/socket'
 import { sfx } from '@/lib/sound'
 import { useAuth } from '@/stores/auth'
+import { toast } from '@/stores/toast'
 
 interface Alert { title: string; message: string; level: 'info' | 'warning' | 'danger'; at: string }
 
@@ -35,6 +36,15 @@ export function SystemOverlays() {
       setAlerts((x) => [...x.slice(-2), a])
     }
     const onReplaced = () => setReplaced(true)
+    // 랭크전 상대 알림 (turned on in the 랭크전 panel)
+    const onSomeone = () => {
+      sfx.click()
+      toast.info('🏆 지금 랭크전 상대를 찾는 사람이 있어요! 플레이 → 랭크전에서 바로 붙을 수 있어요.')
+    }
+    const sendWatch = () => { if (localStorage.getItem('cw:rankWatch') === '1') s.emit('rank:watch', { on: true }) }
+    sendWatch()
+    s.on('connect', sendWatch)
+    s.on('rank:someone', onSomeone)
     s.on('maintenance', onMaint)
     s.on('admin:alert', onAlert)
     s.on('session:replaced', onReplaced)
@@ -42,6 +52,8 @@ export function SystemOverlays() {
       s.off('maintenance', onMaint)
       s.off('admin:alert', onAlert)
       s.off('session:replaced', onReplaced)
+      s.off('connect', sendWatch)
+      s.off('rank:someone', onSomeone)
     }
   }, [user])
 

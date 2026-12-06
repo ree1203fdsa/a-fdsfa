@@ -1,3 +1,4 @@
+import { adminOwnerRouter } from './adminOwner.ts'
 import { adminMoreRouter } from './adminMore.ts'
 import { adminPlusRouter } from './adminPlus.ts'
 import { gate, internalApproval } from '../services/approvals.ts'
@@ -491,6 +492,7 @@ adminRouter.post('/mail', requirePerm('users.economy'), gate('mail.send'), async
 adminRouter.use('/sheets', requirePerm('server'), sheetsRouter)
 adminRouter.use(adminPlusRouter)
 adminRouter.use(adminMoreRouter)
+adminRouter.use(adminOwnerRouter)
 
 adminRouter.get('/server', requirePerm('server'), async (_req, res) => {
   let dbBytes = 0

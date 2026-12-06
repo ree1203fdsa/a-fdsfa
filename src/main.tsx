@@ -1,3 +1,4 @@
+import { catchInvite } from '@/lib/invite'
 import { initNative } from '@/lib/native'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 
 initNative()
 
+catchInvite()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

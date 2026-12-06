@@ -75,11 +75,12 @@ const EN: Record<string, string> = {
   // ── common ──
   '확인': 'OK', '닫기': 'Close', '다음': 'Next', '이전': 'Back', '건너뛰기': 'Skip', '알겠어요!': 'Got it!', '삭제': 'Delete', '저장 중...': 'Saving...', '저장됨': 'Saved', '보내기': 'Send', '다시 시도': 'Try again',
   '뒤로 가기': 'Go back', '문제가 생겼어요.': 'Something went wrong.', '서버 응답이 없어요. 잠시 후 다시 시도해 주세요.': 'The server is not responding. Please try again soon.', '게임 서버에 다시 연결하는 중...': 'Reconnecting to the game server...',
-  '화면을 불러오지 못했어요': "Couldn't load this screen", '다시 불러오기': 'Reload', '오프라인': 'Offline', '나': 'Me',
+  '비밀번호 보기': 'Show password', '비밀번호 숨기기': 'Hide password', '화면을 불러오지 못했어요': "Couldn't load this screen", '다시 불러오기': 'Reload', '오프라인': 'Offline', '나': 'Me',
 }
 
 const KEYS = Object.keys(EN).filter((k) => k.length >= 2).sort((a, b) => b.length - a.length)
 const HANGUL = /[가-힣]/
+const RES = new Map(KEYS.map((k) => [k, new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')]))
 const original = new WeakMap<Node, string>()
 const attrOriginal = new WeakMap<Element, Record<string, string>>()
 const ATTRS = ['placeholder', 'title', 'aria-label']
@@ -88,9 +89,21 @@ export function translate(text: string): string {
   if (!HANGUL.test(text)) return text
   const t = text.trim()
   if (EN[t]) return text.replace(t, EN[t])
+  // Replace known phrases only where they stand as whole words (not glued to other
+  // Korean letters, like 친구 in 친구들과), and keep the result only if no Korean is
+  // left: a line is either fully English or left in Korean, never a mix.
   let out = text
-  for (const k of KEYS) if (out.includes(k)) out = out.split(k).join(EN[k])
-  return out
+  for (const k of KEYS) {
+    if (!out.includes(k)) continue
+    out = out.replace(RES.get(k)!, (m: string, i: number, all: string) =>
+      HANGUL.test(all[i - 1] ?? '') || HANGUL.test(all[i + m.length] ?? '') ? m : EN[k])
+  }
+  return HANGUL.test(out) ? text : out
+}
+/** Player-made text (chat, nicknames, weapon names) is marked translate="no" and left alone. */
+function skipped(n: Node) {
+  const el = n.nodeType === Node.ELEMENT_NODE ? (n as Element) : n.parentElement
+  return !!el?.closest('[translate="no"]')
 }
 
 function walk(root: Node, on: boolean) {
@@ -98,13 +111,14 @@ function walk(root: Node, on: boolean) {
   if (root.nodeType !== Node.ELEMENT_NODE) return
   const el = root as Element
   if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) return
+  if (on && el.getAttribute('translate') === 'no') return
   fixAttrs(el, on)
   for (const c of Array.from(el.childNodes)) walk(c, on)
 }
 function fixText(n: Text, on: boolean) {
   const cur = n.data
   if (on) {
-    if (!HANGUL.test(cur)) return
+    if (!HANGUL.test(cur) || skipped(n)) return
     const tr = translate(cur)
     if (tr !== cur) { original.set(n, cur); n.data = tr }
   } else if (original.has(n)) {
@@ -116,7 +130,7 @@ function fixAttrs(el: Element, on: boolean) {
   for (const a of ATTRS) {
     const v = el.getAttribute(a)
     if (on) {
-      if (!v || !HANGUL.test(v)) continue
+      if (!v || !HANGUL.test(v) || skipped(el)) continue
       const tr = translate(v)
       if (tr === v) continue
       const o = attrOriginal.get(el) ?? {}

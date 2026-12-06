@@ -119,6 +119,7 @@ const AdminStaff = plus2('AdminStaff')
 const AdminWork = plus2('AdminWork')
 const AdminAnalytics = plus2('AdminAnalytics')
 const AdminTuning = plus2('AdminTuning')
+const AdminOwner = lazy(() => import('@/pages/admin/AdminOwner').then((m) => ({ default: m.AdminOwner })))
 const MessagesPage = lazy(() => import('@/pages/progress/MessagesPage'))
 const AchievementsPage = lazy(() => import('@/pages/progress/AchievementsPage'))
 const GalleryPage = lazy(() => import('@/pages/content/GalleryPage'))
@@ -214,6 +215,7 @@ export default function App() {
           <Route path="work" element={<AdminWork />} />
           <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="tuning" element={<AdminTuning />} />
+          <Route path="owner" element={<AdminOwner />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

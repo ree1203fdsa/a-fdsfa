@@ -9,7 +9,7 @@ import { live, setLive } from '../services/config.ts'
 import { changeGems } from '../services/economy.ts'
 import { bumpStats, checkAchievements } from './achievements.ts'
 
-export const THEME_WIN_PRIZE = { coins: 500, gems: 5 }
+const prize = () => ({ coins: live.tuning.themeWinCoins, gems: live.tuning.themeWinGems })
 /** Called by the daily timer: yesterday's most-liked themed weapon wins coins, gems and the 「오늘의 화가」 title, once. */
 export async function closeThemeContest() {
   const day = previousKstDateKey(kstDateKey())
@@ -18,9 +18,9 @@ export async function closeThemeContest() {
   if (best) {
     const t = todayTheme(day)
     await prisma.$transaction(async (tx) => {
-      await tx.mail.create({ data: { userId: best.userId, type: 'REWARD', title: `👑 오늘의 주제 1위 보상`, body: `"${t.word}" 주제에서 "${best.name}"가 좋아요 ${best.likes}개로 1위를 했어요!`, coins: THEME_WIN_PRIZE.coins } })
-      await changeGems(tx, best.userId, THEME_WIN_PRIZE.gems)
-      await notify(tx, best.userId, 'REWARD', `👑 ${t.emoji} "${t.word}" 주제 1위!`, `우편함에서 코인 ${THEME_WIN_PRIZE.coins}개를 받아 가세요. 보석 ${THEME_WIN_PRIZE.gems}개도 넣어 줬어요.`)
+      await tx.mail.create({ data: { userId: best.userId, type: 'REWARD', title: `👑 오늘의 주제 1위 보상`, body: `"${t.word}" 주제에서 "${best.name}"가 좋아요 ${best.likes}개로 1위를 했어요!`, coins: prize().coins } })
+      await changeGems(tx, best.userId, prize().gems)
+      await notify(tx, best.userId, 'REWARD', `👑 ${t.emoji} "${t.word}" 주제 1위!`, `우편함에서 코인 ${prize().coins}개를 받아 가세요. 보석 ${prize().gems}개도 넣어 줬어요.`)
     })
     await bumpStats(best.userId, { themeWins: 1 })
     await checkAchievements(best.userId).catch(() => {})

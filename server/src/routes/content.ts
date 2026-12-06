@@ -1,3 +1,4 @@
+import { live } from '../services/config.ts'
 import { autoSanction } from '../services/ops.ts'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -231,5 +232,13 @@ reportsRouter.post('/', rateLimit('report', 20, 3600_000), async (req, res) => {
   if (dup) throw conflict('이미 신고했어요. 운영팀이 확인 중이에요.')
   await prisma.report.create({ data: { ...body, reporterId: req.user!.id } })
   if (body.targetUserId) void autoSanction(body.targetUserId)
+  // 전시관 그림: hidden automatically once 3 different players report it, until staff check it
+  const g = /^gallery:(\d+)$/.exec(body.targetId)
+  if (body.targetType === 'WEAPON' && g) {
+    const n = await prisma.report.count({ where: { targetType: 'WEAPON', targetId: body.targetId, status: 'PENDING' } })
+    if (n >= live.tuning.galleryHideReports) {
+      await prisma.weapon.updateMany({ where: { id: Number(g[1]), flagged: false }, data: { flagged: true, flagReason: `전시관 신고 ${n}건` } })
+    }
+  }
   res.json({ ok: true })
 })
