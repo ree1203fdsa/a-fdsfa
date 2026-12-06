@@ -1,3 +1,4 @@
+import { watchErrors } from '@/lib/reportError'
 import { catchInvite } from '@/lib/invite'
 import { initNative } from '@/lib/native'
 import { StrictMode } from 'react'
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 initNative()
 
 catchInvite()
+watchErrors()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

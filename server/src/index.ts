@@ -11,7 +11,7 @@ import { adminAuthRouter, authRouter, isStaff, loadAdmin, loadPermissions, loadU
 import { getMaintenance } from './services/config.ts'
 import { emailResetRouter } from './routes/email.ts'
 import { prisma } from './db.ts'
-import { errorHandler, HttpError, rateLimit } from './http.ts'
+import { errorHandler, HttpError, rateLimit, recordError } from './http.ts'
 import { setIo } from './services/hub.ts'
 import { apiRouter } from './routes/index.ts'
 import { adminRouter } from './routes/admin.ts'
@@ -68,6 +68,14 @@ app.get('/api/lan', (_req, res) => {
     .filter((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254'))
     .map((n) => n!.address)
   res.json({ ips, port: 5180 })
+})
+// 화면 오류: errors from players' screens go into the admin error list
+app.post('/api/client-error', rateLimit('client-error', 20, 60_000), (req, res) => {
+  const b = (req.body ?? {}) as { message?: unknown; stack?: unknown; path?: unknown }
+  const e = new Error(String(b.message ?? '').slice(0, 300) || '알 수 없는 화면 오류')
+  e.stack = 'Error\n' + String(b.stack ?? '').slice(0, 1500)
+  recordError(`화면 ${String(b.path ?? '').slice(0, 80)}`, e)
+  res.json({ ok: true })
 })
 app.get('/api/status', async (_req, res) => {
   const m = await getMaintenance()

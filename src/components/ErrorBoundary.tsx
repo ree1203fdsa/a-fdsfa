@@ -1,3 +1,4 @@
+import { reportError } from '@/lib/reportError'
 import { Component, type ReactNode } from 'react'
 
 const RELOAD_KEY = 'cw_chunk_reload'
@@ -14,6 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error) {
+    reportError(error)
     const chunk = /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(error.message)
     let reloaded = false
     try {

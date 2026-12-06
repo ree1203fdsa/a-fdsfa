@@ -29,7 +29,9 @@ async function sample() {
 export async function localBackup(label = 'auto') {
   await fs.mkdir(BACKUP_DIR, { recursive: true })
   const stamp = new Date(Date.now() + 9 * 3600_000).toISOString().replace(/[-:T]/g, '').slice(0, 12)
-  const file = `colorwars-${stamp}-${label}.db`
+  // two backups in the same minute (e.g. a quick restart) must not write to the same file
+  let file = `colorwars-${stamp}-${label}.db`
+  for (let n = 2; await fs.stat(path.join(BACKUP_DIR, file)).then(() => true, () => false); n++) file = `colorwars-${stamp}-${n}-${label}.db`
   await prisma.$executeRawUnsafe(`VACUUM INTO '${path.join(BACKUP_DIR, file).replace(/\\/g, '/').replace(/'/g, "''")}'`)
   const files = (await fs.readdir(BACKUP_DIR)).filter((f) => f.startsWith('colorwars-') && f.endsWith('-auto.db')).sort()
   for (const old of files.slice(0, Math.max(0, files.length - KEEP_BACKUPS))) await fs.rm(path.join(BACKUP_DIR, old), { force: true })

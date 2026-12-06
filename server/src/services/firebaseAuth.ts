@@ -1,8 +1,16 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from 'jose'
 import { FIREBASE_CONFIG } from '../../../shared/firebase.ts'
 
 // Google's public keys for Firebase ID tokens (cached and refreshed by jose).
 const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
+
+/** A real Firebase token names its signing key (kid); a token without one is rejected up front
+ *  instead of failing inside jose with "multiple matching keys". */
+function checkHeader(idToken: string) {
+  let h: { kid?: string; alg?: string }
+  try { h = decodeProtectedHeader(idToken) } catch { throw new Error('BAD_TOKEN') }
+  if (!h.kid || h.alg !== 'RS256') throw new Error('BAD_TOKEN')
+}
 
 /**
  * Checks a Firebase ID token from an email-link sign-in and returns the proven email address.
@@ -10,6 +18,7 @@ const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/service_acco
  */
 export async function verifiedEmailFromToken(idToken: string): Promise<string> {
   const projectId = FIREBASE_CONFIG.projectId
+  checkHeader(idToken)
   const { payload } = await jwtVerify(idToken, JWKS, {
     issuer: `https://securetoken.google.com/${projectId}`,
     audience: projectId,
@@ -26,6 +35,7 @@ export async function verifiedEmailFromToken(idToken: string): Promise<string> {
 /** Checks a Firebase ID token from a Google sign-in and returns the Google account (uid, email, name). */
 export async function googleFromToken(idToken: string): Promise<{ uid: string; email: string | null; name: string }> {
   const projectId = FIREBASE_CONFIG.projectId
+  checkHeader(idToken)
   const { payload } = await jwtVerify(idToken, JWKS, { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId, algorithms: ['RS256'] })
   const fb = payload.firebase as { sign_in_provider?: string } | undefined
   if (fb?.sign_in_provider !== 'google.com' || typeof payload.sub !== 'string') throw new Error('NOT_GOOGLE')
