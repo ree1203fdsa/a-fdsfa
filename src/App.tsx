@@ -1,3 +1,4 @@
+import { savedLanguage, setLanguage } from '@/lib/i18n'
 import { PlayerPopups } from '@/components/PlayerExtras'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -127,6 +128,9 @@ const StoryPage = lazy(() => import('@/pages/play/StoryPage'))
 export default function App() {
   const refresh = useAuth((s) => s.refresh)
   const setUser = useAuth((s) => s.setUser)
+  // English (beta): the player's setting, or the choice made on the login screen
+  const lang = useAuth((s) => s.user?.settings.language)
+  useEffect(() => { setLanguage(lang ?? savedLanguage()) }, [lang])
 
   useEffect(() => {
     void refresh()

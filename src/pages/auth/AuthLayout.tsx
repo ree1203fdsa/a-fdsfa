@@ -1,3 +1,4 @@
+import { savedLanguage, setLanguage } from '@/lib/i18n'
 import { lazy, Suspense, useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { SplashLogo } from '@/components/SplashLogo'
@@ -86,6 +87,17 @@ function GuestSettings() {
   )
 }
 
+/** 한국어 / English switch for the screens before login. */
+function LangSwitch() {
+  const [lang, setLang] = useState(savedLanguage)
+  const pick = (l: string) => { setLang(l); setLanguage(l) }
+  return (
+    <div className="flex overflow-hidden rounded-xl border border-white/10 bg-[#141a3a]/85 text-xs font-bold shadow-lg">
+      {[['ko', '한국어'], ['en', 'EN']].map(([v, t]) => <button key={v} onClick={() => pick(v)} className={lang === v ? 'bg-[#ffd23f] px-2.5 py-2 text-[#141a3a]' : 'px-2.5 py-2'} translate="no">{t}</button>)}
+    </div>
+  )
+}
+
 export function AuthLayout({ children, subtitle, welcome = true }: { children: ReactNode; subtitle?: string; welcome?: boolean }) {
   const [scene, setScene] = useState(guestPrefs().scene)
   useEffect(() => {
@@ -115,7 +127,10 @@ export function AuthLayout({ children, subtitle, welcome = true }: { children: R
           </svg>
           <p className="font-display text-sm sm:text-xl"><span className="text-[#ffd23f]">컬러워즈</span>에 오신 것을 환영해요!</p>
         </div>
-        <GuestSettings />
+        <div className="flex items-start gap-2">
+          <LangSwitch />
+          <GuestSettings />
+        </div>
       </div>
 
       {/* centre */}

@@ -67,7 +67,7 @@ export default function SettingsPage() {
               options={[['low', '낮음 (빠름)'], ['medium', '보통'], ['high', '높음 (선명)']]}
               hint="휴대폰이나 오래된 컴퓨터가 느리면 '낮음'을 골라 주세요."
             />
-            <Choice label="🌐 언어" value={s.language ?? 'ko'} onChange={(v) => v === 'ko' && update({ language: v })} options={[['ko', '한국어'], ['en', 'English (준비 중)']]} disabled={['en']} />
+            <Choice label="🌐 언어" value={s.language ?? 'ko'} onChange={(v) => update({ language: v })} options={[['ko', '한국어'], ['en', 'English (beta)']]} hint="English는 아직 시험판이에요. 주요 화면만 영어로 바뀌고, 나머지는 한국어로 나와요." />
             <Toggle label="🎨 색약 모드" value={s.colorblind ?? false} onChange={(v) => update({ colorblind: v })} hint="빨강·파랑 팀을 주황·진파랑으로 바꾸고, ▲·● 모양으로도 구분해요." />
             <Toggle label="🔔 알림 받기" value={s.notifications ?? true} onChange={(v) => update({ notifications: v })} hint="끄면 게임 안 알림 팝업이 뜨지 않아요. (알림 목록에는 계속 쌓여요)" />
             {pushSupported() && <Toggle label="📲 휴대폰·PC 알림 받기 (이 브라우저)" value={push} onChange={(v) => { void (async () => { if (v) { const r = await enablePush(); setPush(r.ok); if (r.ok) toast.success(r.message); else toast.error(r.message) } else { await disablePush(); setPush(false) } })() }} hint="친구 초대, 친구 요청, 보상, 운영팀 메시지를 게임을 닫아 둬도 알려 줘요." />}
