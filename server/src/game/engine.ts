@@ -1,7 +1,7 @@
 import { live } from '../services/config.ts'
 import {
   COMBO_WINDOW, SLIDE_COOLDOWN, SLIDE_SPEED, SLIDE_TIME, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, GRAVITY, JUMP_VELOCITY, MAX_HP, PLAYER_RADIUS, RUN_SPEED,
-  SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED,
+  SNAPSHOT_EVERY, STRONG_HOLD, TICK_HZ, WALK_SPEED, ITEM_BUFF_SEC, FEVER_SEC, FEVER_DAMAGE, type ItemKind,
   type BattleEvent, type BattleInput, type BattlePlayerInfo, type BattleResult, type BattleSnapshot, type PlayerSnap, type ProjectileSnap, EMOTES, PAINT_GRID, type BattleRule } from '../../../shared/battle.ts'
 import type { AiDifficulty, Team, WeaponType } from '../../../shared/constants.ts'
 import { MAPS, inLava, onIce, onPad, resolveCollisions, segmentBlocked, type MapDef } from '../../../shared/maps.ts'
@@ -48,6 +48,8 @@ export interface Fighter {
   lastActiveAt: number
   respawnAt: number
   maxHp: number
+  powerUntil: number
+  speedUntil: number
 }
 
 interface Projectile {
@@ -87,6 +89,12 @@ export class Battle {
   mutator: string | null = null
   story: number | null = null
   ranked: 'pvp' | 'bot' | null = null
+  /** 아이템 상자 on the field, and when the next one drops */
+  items: { id: number; x: number; z: number; kind: ItemKind }[] = []
+  private nextItemAt = 8
+  private nextItemId = 1
+  /** 피버 타임 started */
+  fever = false
   /** 臾닿린 諛몃윴?ㅒ텮I (the live settings, or the preview ones for test battles) */
   tuning!: { balance: Record<string, { damage: number; speed: number; defense: number }>; ai: Record<string, Record<string, number>> }
   private bossSlamAt = 6
@@ -132,7 +140,7 @@ export class Battle {
         attackHeldSince: null, cooldownUntil: 0, combo: 0, lastAttackAt: -9, act: 'idle', actAt: 0, stunUntil: 0,
         dodgeUntil: 0, dodgeReadyAt: 0, dodgeDir: [0, 0], dashUntil: 0, slideUntil: 0, slideReadyAt: 0, slideDir: [0, 0], dashHit: new Set(), buffUntil: 0, shieldUntil: 0,
         burst: { left: 0, next: 0 }, ammo: prof.magazine, reloadUntil: 0, kills: 0, deaths: 0, damage: 0,
-        connected: true, inputs: 0, inputWindow: { start: 0, count: 0 }, lastActiveAt: 0, respawnAt: 0,
+        connected: true, inputs: 0, inputWindow: { start: 0, count: 0 }, lastActiveAt: 0, respawnAt: 0, powerUntil: 0, speedUntil: 0,
       } satisfies Fighter
     })
   }
@@ -256,6 +264,8 @@ export class Battle {
         if (!f.alive && f.respawnAt && this.time >= f.respawnAt) this.respawn(f)
       }
     }
+    this.updateItems()
+    this.updateFever()
     this.separate()
     this.updateProjectiles()
     if (this.events.length) {
@@ -336,7 +346,7 @@ export class Battle {
       if (!stunned) {
         const base = inp.run && !blocking ? RUN_SPEED : WALK_SPEED
         const slow = blocking ? (f.prof.style === 'melee' ? 0.5 : 0.6) : f.attackHeldSince !== null && now - f.attackHeldSince > 0.2 ? 0.7 : 1
-        const speed = base * f.prof.moveMul * slow * (now < f.buffUntil && f.special === 'shadow_combo' ? 1.25 : 1)
+        const speed = base * f.prof.moveMul * slow * (now < f.buffUntil && f.special === 'shadow_combo' ? 1.25 : 1) * (now < f.speedUntil ? 1.35 : 1)
         tx = inp.mx * speed
         tz = inp.mz * speed
       }
@@ -387,6 +397,7 @@ export class Battle {
     if (f.combo % 3 === 0) mult *= 1.4
     if (f.y > 0.5) mult *= 1.3
     if (buffed) mult *= 1.3
+    if (now < f.powerUntil) mult *= 1.4
     f.cooldownUntil = now + f.prof.cooldown * (strong ? 1.4 : 1) * (buffed ? 0.55 : 1)
     this.setAct(f, strong ? 'strong' : 'attack')
 
@@ -585,6 +596,7 @@ export class Battle {
     }
     let dmg = (raw * this.damageScale) / this.hpScale
     if (from.info.boss) dmg *= 1.6
+    if (this.fever) dmg *= FEVER_DAMAGE
     let blocked = false
     if (this.time < to.shieldUntil) dmg *= 0.3
     dmg /= this.tuning.balance[to.type]?.defense ?? 1
@@ -626,6 +638,50 @@ export class Battle {
     }
   }
 
+  /** 아이템 상자: one drops every few seconds (at most 2 on the field); walking over it picks it up. */
+  private updateItems() {
+    if (this.practice || !live.tuning.items) return
+    if (this.time >= this.nextItemAt) {
+      this.nextItemAt = this.time + Math.max(3, live.tuning.itemEverySec)
+      if (this.items.length < 2) this.dropItem()
+    }
+    for (const it of [...this.items]) {
+      const f = this.fighters.find((o) => o.alive && !o.info.dummy && !o.info.boss && o.y < 1.6 && Math.hypot(o.x - it.x, o.z - it.z) < 1.1)
+      if (!f) continue
+      this.items = this.items.filter((x) => x !== it)
+      const now = this.time
+      if (it.kind === 'heal') f.hp = Math.min(f.maxHp, f.hp + 35 * (f.maxHp / 100))
+      else if (it.kind === 'power') f.powerUntil = now + ITEM_BUFF_SEC
+      else if (it.kind === 'speed') f.speedUntil = now + ITEM_BUFF_SEC
+      else if (it.kind === 'charge') f.sp = Math.min(100, f.sp + 50)
+      else if (it.kind === 'shield') f.shieldUntil = Math.max(f.shieldUntil, now + 3)
+      this.events.push({ e: 'pickup', who: f.id, kind: it.kind, x: it.x, z: it.z })
+    }
+  }
+  private dropItem() {
+    const kinds: ItemKind[] = ['heal', 'heal', 'power', 'speed', 'charge', 'shield']
+    const kind = kinds[Math.floor(Math.random() * kinds.length)]
+    const range = this.map.half * 0.65
+    for (let i = 0; i < 12; i++) {
+      const x = (Math.random() * 2 - 1) * range, z = (Math.random() * 2 - 1) * range
+      const [rx, rz] = resolveCollisions(this.map, x, z, 0.7, 0)
+      // keep clear of walls, lava, bounce pads and the other box
+      if (Math.hypot(rx - x, rz - z) > 0.01 || inLava(this.map, x, z) || onPad(this.map, x, z) || this.items.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue
+      const it = { id: this.nextItemId++, x, z, kind }
+      this.items.push(it)
+      this.events.push({ e: 'item', kind, x, z })
+      return
+    }
+  }
+  /** 피버 타임: the last FEVER_SEC seconds of a timed team battle. */
+  private updateFever() {
+    if (this.fever || this.practice || this.rule !== 'team' || !live.tuning.fever) return
+    if (this.durationSec - this.time <= FEVER_SEC) {
+      this.fever = true
+      this.events.push({ e: 'fever' })
+    }
+  }
+
   private separate() {
     const alive = this.fighters.filter((f) => f.alive)
     for (let i = 0; i < alive.length; i++) {
@@ -655,9 +711,12 @@ export class Battle {
         id: f.id, x: r2(f.x), y: r2(f.y), z: r2(f.z), yaw: r2(f.yaw), hp: Math.round((f.hp / f.maxHp) * 100), sp: Math.floor(f.sp), alive: f.alive,
         act: f.act, at: r2(this.time - f.actAt), ammo: f.ammo, mag: f.prof.magazine,
         reload: f.reloadUntil ? r2(Math.max(0, f.reloadUntil - this.time)) : 0, shield: this.time < f.shieldUntil ? 1 : 0,
+        ...(this.time < f.powerUntil || this.time < f.speedUntil ? { buff: (this.time < f.powerUntil ? 'p' : '') + (this.time < f.speedUntil ? 's' : '') } : {}),
       })),
       projectiles: this.projectiles.map((p) => ({ id: p.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), kind: p.kind, team: p.team })),
       ...(this.rule === 'paint' ? { paint: Array.from(this.paint).join('') } : {}),
+      ...(this.items.length ? { items: this.items.map((i) => ({ ...i, x: r2(i.x), z: r2(i.z) })) } : {}),
+      ...(this.fever ? { fever: true } : {}),
     }
   }
 

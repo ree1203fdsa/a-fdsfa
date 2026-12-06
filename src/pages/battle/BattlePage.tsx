@@ -1,8 +1,9 @@
+import { sfx } from '@/lib/sound'
 import { battleMode } from '@/lib/native'
 import { Canvas } from '@react-three/fiber'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
+import { EMOTES, FEVER_DAMAGE, ITEM_KINDS, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
 import { WEAPON_INFO } from '@shared/constants'
 import { mapForInit } from '@shared/maps'
 import { BattleIntro, GoSplash } from './BattleIntro'
@@ -143,6 +144,20 @@ function Hud({ init }: { init: BattleInit }) {
       }
       if (e.e === 'hit' && meId && e.to === meId) setHurt(Date.now())
       if (e.e === 'hit' && meId && e.from === meId) setHitMark(Date.now())
+      // 아이템 상자: my pick-ups get a short banner
+      if (e.e === 'pickup' && meId && e.who === meId) {
+        const id = ++seq.current
+        const k = ITEM_KINDS[e.kind]
+        sfx.coin()
+        setBanner({ id, text: `${k.emoji} ${k.name}!`, tone: 'good' })
+        setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 1100)
+      }
+      if (e.e === 'fever') {
+        const id = ++seq.current
+        sfx.go()
+        setBanner({ id, text: '🔥 피버 타임!', tone: 'good' })
+        setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 2000)
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [init])
@@ -194,6 +209,15 @@ function Hud({ init }: { init: BattleInit }) {
           <div className="flex min-w-16 items-center justify-center bg-gradient-to-b from-[#5cb6ff] to-[#1565e0] px-3 font-display text-3xl" style={{ ...outline, ...(cb ? { background: '#0072b2' } : {}) }}>{cb && '●'}{snap?.score.BLUE ?? 0}{init.rule === 'paint' && <span className="text-lg">%</span>}</div>
         </div>
       </div>
+
+      {/* ── 피버 타임 · my power-ups ── */}
+      {(snap?.fever || meSnap?.buff) && (
+        <div className="absolute inset-x-0 top-[4.4rem] flex justify-center gap-1.5">
+          {snap?.fever && <span className="animate-pulse rounded-full border-2 border-[#12131c] bg-gradient-to-r from-[#ff6b3d] to-[#ffd23f] px-3 py-0.5 text-sm font-bold text-[#12131c]">🔥 피버 타임 · 공격력 {FEVER_DAMAGE}배</span>}
+          {meSnap?.buff?.includes('p') && <span className="rounded-full bg-[#ff6b3d]/90 px-2.5 py-0.5 text-sm font-bold">💪 힘 UP</span>}
+          {meSnap?.buff?.includes('s') && <span className="rounded-full bg-[#ffd23f]/90 px-2.5 py-0.5 text-sm font-bold text-[#12131c]">⚡ 속도 UP</span>}
+        </div>
+      )}
 
       {/* ── team cards ── */}
       <div className={cx('absolute left-2', narrow ? 'top-[6.2rem]' : 'top-2', touchUi ? 'space-y-1' : 'space-y-1.5')}>
@@ -340,7 +364,7 @@ function PcHint() {
   if (!show) return null
   return (
     <div className="pointer-events-none absolute bottom-24 left-1/2 w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-black/55 px-4 py-2 text-center text-xs text-white">
-      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · C 미끄러지기 · T 감정 표현 · Esc 마우스 풀기
+      화면을 클릭하면 마우스로 시점 조작 · WASD 이동 · 클릭 공격(꾹 누르면 강공격) · 우클릭 방어/조준 · Space 점프 · Shift 달리기 · Q 특수 · E 회피 · C 미끄러지기 · T 감정 표현 · Esc 마우스 풀기 · 🎁 빛나는 상자를 밟으면 힘이 생겨요
     </div>
   )
 }

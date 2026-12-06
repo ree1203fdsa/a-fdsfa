@@ -21,6 +21,20 @@ export const SLIDE_COOLDOWN = 1.1
 export const STRONG_HOLD = 0.55
 export const COMBO_WINDOW = 1.2
 
+/** 아이템 상자: power-ups that drop on the field during a battle. */
+export const ITEM_KINDS = {
+  heal: { emoji: '💚', name: '회복', desc: '체력 +35', color: '#4ade80' },
+  power: { emoji: '💪', name: '힘 UP', desc: '6초 동안 공격력 1.4배', color: '#ff6b3d' },
+  speed: { emoji: '⚡', name: '속도 UP', desc: '6초 동안 1.35배 빨라져요', color: '#ffd23f' },
+  charge: { emoji: '✨', name: '필살 충전', desc: '특수 게이지 +50', color: '#b98cff' },
+  shield: { emoji: '🛡️', name: '보호막', desc: '3초 동안 받는 피해 70% 감소', color: '#5ac8ff' },
+} as const
+export type ItemKind = keyof typeof ITEM_KINDS
+export const ITEM_BUFF_SEC = 6
+/** 피버 타임: the last seconds of a team battle, everyone hits harder. */
+export const FEVER_SEC = 30
+export const FEVER_DAMAGE = 1.3
+
 /** What the client sends ~30 times a second. Positions are never sent; the server simulates them. */
 export interface BattleInput {
   seq: number
@@ -113,6 +127,8 @@ export interface PlayerSnap {
   mag: number
   reload: number
   shield: number
+  /** active power-ups: 'p' = 힘, 's' = 속도 */
+  buff?: string
 }
 
 export interface ProjectileSnap {
@@ -135,6 +151,8 @@ export interface BattleSnapshot {
   paint?: string
   players: PlayerSnap[]
   projectiles: ProjectileSnap[]
+  items?: { id: number; x: number; z: number; kind: ItemKind }[]
+  fever?: boolean
 }
 
 export type BattleEvent =
@@ -147,6 +165,9 @@ export type BattleEvent =
   | { e: 'disconnect'; who: string }
   | { e: 'reconnect'; who: string }
   | { e: 'emote'; who: string; i: number }
+  | { e: 'pickup'; who: string; kind: ItemKind; x: number; z: number }
+  | { e: 'item'; kind: ItemKind; x: number; z: number }
+  | { e: 'fever' }
 
 /** Fixed battle emotes (sent by index, so no free text reaches other players). */
 export const EMOTES = ['👍', '😂', '😡', '😭', '😎', '🔥', '❤️', '👋', 'GG', '🙏'] as const

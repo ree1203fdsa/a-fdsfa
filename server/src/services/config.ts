@@ -83,6 +83,7 @@ export const live = {
     freeEraserWeapons: 3,
     themeWinCoins: 500, themeWinGems: 5,
     practiceChallengeSec: 10, practiceHpRegen: 20, practiceSpRegen: 14,
+    items: true, itemEverySec: 10, fever: true,
   },
 }
 

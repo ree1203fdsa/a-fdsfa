@@ -147,6 +147,18 @@ export function think(battle: Battle, bot: Fighter) {
     const good = bot.special === 'healing_light' ? lowAlly : bot.special === 'guardian_wall' ? d < 6 : d < Math.max(5, want + 2)
     if (!p.smartSpecial || good) input.special = true
   }
+  // 아이템 상자: grab a box that is close by when not busy fighting (a hurt bot wants the heal more)
+  if (!input.attack && !input.dodge && d > 3) {
+    const box = battle.items
+      .filter((it) => (it.kind !== 'heal' || bot.hp < bot.maxHp * 0.7) && Math.hypot(it.x - bot.x, it.z - bot.z) < 6)
+      .sort((a, b) => Math.hypot(a.x - bot.x, a.z - bot.z) - Math.hypot(b.x - bot.x, b.z - bot.z))[0]
+    if (box) {
+      const bx = box.x - bot.x, bz = box.z - bot.z, bl = Math.hypot(bx, bz) || 1
+      input.mx = bx / bl
+      input.mz = bz / bl
+      input.run = true
+    }
+  }
   bot.input = input
 }
 

@@ -5,10 +5,10 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three'
 import { WEAPON_INFO } from '@shared/constants'
-import { EMOTES, type BattleEvent, type BattleInit, type BattlePlayerInfo } from '@shared/battle'
+import { EMOTES, ITEM_KINDS, type BattleEvent, type BattleInit, type BattlePlayerInfo, type ItemKind } from '@shared/battle'
 import { mapForInit } from '@shared/maps'
 import { sfx } from '@/lib/sound'
-import { battleEvents, interpolatedPlayers, interpolatedProjectiles } from '@/stores/battle'
+import { battleEvents, interpolatedPlayers, interpolatedProjectiles, useBattle } from '@/stores/battle'
 import { Character, lookFromAvatar, type Pose } from '@/three/Character'
 import { MapView } from '@/three/battle/MapView'
 import { PaintFloor } from './PaintFloor'
@@ -121,6 +121,38 @@ function Projectiles() {
   return <group ref={root} />
 }
 
+/** 아이템 상자: spinning, bobbing boxes with the power-up's emoji above them. */
+function Items() {
+  // re-render only when the set of boxes changes, not on every snapshot
+  const key = useBattle((s) => (s.latest?.items ?? []).map((i) => `${i.id}:${i.kind}:${i.x}:${i.z}`).join('|'))
+  const items = useMemo(() => (key ? key.split('|').map((t) => { const [id, kind, x, z] = t.split(':'); return { id: Number(id), kind: kind as ItemKind, x: Number(x), z: Number(z) } }) : []), [key])
+  return <>{items.map((it) => <ItemBox key={it.id} kind={it.kind} x={it.x} z={it.z} />)}</>
+}
+function ItemBox({ kind, x, z }: { kind: ItemKind; x: number; z: number }) {
+  const ref = useRef<Group>(null)
+  const k = ITEM_KINDS[kind]
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    ref.current.rotation.y = clock.elapsedTime * 1.6
+    ref.current.position.y = 0.75 + Math.sin(clock.elapsedTime * 3) * 0.15
+  })
+  return (
+    <group position={[x, 0, z]}>
+      <group ref={ref}>
+        <mesh>
+          <boxGeometry args={[0.7, 0.7, 0.7]} />
+          <meshStandardMaterial color={k.color} emissive={k.color} emissiveIntensity={0.6} roughness={0.3} />
+        </mesh>
+      </group>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.03}>
+        <ringGeometry args={[0.55, 0.85, 24]} />
+        <meshBasicMaterial color={k.color} transparent opacity={0.55} />
+      </mesh>
+      <Html position={[0, 1.65, 0]} center distanceFactor={12} style={{ pointerEvents: 'none', fontSize: 28, filter: 'drop-shadow(0 2px 2px #000)' }}>{k.emoji}</Html>
+    </group>
+  )
+}
+
 interface Fx { id: number; kind: 'hit' | 'ring' | 'text'; x: number; y: number; z: number; r: number; color: string; text?: string; born: number }
 
 function Effects({ me, init }: { me: string; init: BattleInit }) {
@@ -213,6 +245,7 @@ export function BattleScene({ init, cam, quality }: { init: BattleInit; cam: Rea
       {init.rule === 'paint' && <PaintFloor half={map.half} />}
       {init.players.map((p) => <Fighter key={p.id} info={p} isMe={p.id === init.you} size={p.boss ? 1 : mutatorScale(init.mutator)} />)}
       <Projectiles />
+      <Items />
       <Effects me={init.you} init={init} />
       <CameraRig cam={cam} me={init.you} />
     </>

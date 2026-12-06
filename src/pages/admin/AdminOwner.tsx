@@ -150,6 +150,7 @@ const LABELS: Record<string, string> = {
   inviteCoins: '초대 보상 코인', inviteGems: '초대 보상 보석', inviteMax: '초대 보상 최대 인원',
   galleryHideReports: '전시관 자동 숨김 신고 수', rankBotAfterSec: '랭크 AI 자동 매칭 (초)', rankBotNowSec: '"지금 AI와 하기" 버튼 (초)',
   rankLeavePenalty: '랭크전 탈주 감점', freeEraserWeapons: '무료 지우개 무기 수', themeWinCoins: '주제 1위 코인', themeWinGems: '주제 1위 보석',
+  items: '전투 아이템 상자', itemEverySec: '아이템 상자 간격 (초)', fever: '마지막 30초 피버 타임',
   practiceChallengeSec: '연습 도전 시간 (초)', practiceHpRegen: '연습장 체력 회복/초', practiceSpRegen: '연습장 특수 게이지/초',
   ranked: '랭크전', raid: '레이드', paint: '색칠 모드', practice: '연습장', minigames: '미니게임', shop: '상점', coupons: '쿠폰', mapMaker: '맵 만들기', guild: '길드', chat: '채팅', replays: '리플레이',
   on: '켜기', message: '안내 문구', reports: '신고 수', minutes: '제재 시간 (분)', maxBattles: '최대 동시 전투', days: '며칠 안 왔을 때', coins: '코인', gems: '보석', xp: '경험치',
