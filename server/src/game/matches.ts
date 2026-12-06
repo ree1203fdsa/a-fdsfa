@@ -2,6 +2,7 @@ import { STAGES } from '../../../shared/story.ts'
 import { MUTATOR_COIN_BONUS, evolveBonus, weeklyMutator } from '../../../shared/mutators.ts'
 import { bumpStats, checkAchievements } from '../routes/achievements.ts'
 import { rankDelta, tierOfRp } from '../../../shared/rank.ts'
+export const PRACTICE_CHALLENGE_SEC = 10
 import { joinRank, leaveRank } from './ranked.ts'
 import { live, FEATURE_OFF_MSG } from '../services/config.ts'
 import { queueSpot, tuningFor } from '../services/monitor.ts'
@@ -187,6 +188,14 @@ async function finishMatch(io: Server, battle: Battle, result: BattleResult) {
             kills: p.kills, deaths: p.deaths, damage: p.damage, score: p.score, result: outcome, validParticipation: valid, coinsEarned: coins, xpEarned: xp,
           },
         })
+        // 랭크전 탈주: leaving, going AFK or disconnecting still counts as a loss for rank points
+        if (!valid && battle.ranked && !f.info.staff) {
+          const u0 = await tx.user.findUniqueOrThrow({ where: { id: p.userId! }, select: { rankPoints: true } })
+          const after = Math.max(0, u0.rankPoints + rankDelta('LOSS', u0.rankPoints, battle.ranked === 'bot'))
+          await tx.user.update({ where: { id: p.userId! }, data: { rankPoints: after, rankGames: { increment: 1 } } })
+          rank = { before: u0.rankPoints, after, delta: after - u0.rankPoints }
+          await notify(tx, p.userId!, 'SYSTEM', '랭크전을 중간에 나가서 점수가 깎였어요', `랭크 점수 ${after - u0.rankPoints}점. 랭크전은 끝까지 함께해 주세요!`)
+        }
         if (!valid) return { levelUps: [] as number[] }
         // 무기 강화: the weapon used gains XP
         const wid = f.info.weapon.weaponId
@@ -371,6 +380,35 @@ export function setupBattleSockets(io: Server, socket: Socket) {
       console.error('[battle:start-ai]', e)
       reply({ ok: false, error: '전투를 시작하지 못했어요.' })
     }
+  })
+
+  // 연습장 10초 도전: the server counts the damage, so the score can't be faked
+  socket.on('practice:challenge', (_raw: unknown, ack?: (r: { ok: boolean; error?: string; score?: number; best?: number; record?: boolean }) => void) => {
+    const reply = typeof ack === 'function' ? ack : () => {}
+    const cur = userBattle.get(userId)
+    const b = cur && battles.get(cur.matchId)
+    if (!cur || !b || !b.practice) return reply({ ok: false, error: '연습장에서만 할 수 있어요.' })
+    if (b.challenge && b.time <= b.challenge.until + 0.5) return reply({ ok: false, error: '이미 도전 중이에요.' })
+    b.challenge = { who: cur.fighterId, until: b.time + 3 + PRACTICE_CHALLENGE_SEC, dmg: 0 }
+    // the first 3 seconds are a countdown: damage only counts once the timer starts
+    setTimeout(() => { if (b.challenge) b.challenge.dmg = 0 }, 3000)
+    setTimeout(async () => {
+      const score = b.challenge?.dmg ?? 0
+      b.challenge = null
+      try {
+        const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { stats: true } })
+        const s = parseJson<Record<string, number>>(u.stats, {})
+        const record = score > (s.practiceBest ?? 0)
+        if (record) {
+          s.practiceBest = score
+          await prisma.user.update({ where: { id: userId }, data: { stats: JSON.stringify(s) } })
+          void checkAchievements(userId).catch(() => {})
+        }
+        reply({ ok: true, score, best: s.practiceBest ?? score, record })
+      } catch {
+        reply({ ok: true, score, best: score, record: false })
+      }
+    }, (3 + PRACTICE_CHALLENGE_SEC) * 1000 + 150)
   })
 
   socket.on('battle:ready', () => {

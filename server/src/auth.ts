@@ -1,6 +1,6 @@
 import { adminLoginWatch, comebackGift } from './services/monitor.ts'
 import { live } from './services/config.ts'
-import { verifiedEmailFromToken } from './services/firebaseAuth.ts'
+import { googleFromToken, verifiedEmailFromToken } from './services/firebaseAuth.ts'
 import bcrypt from 'bcryptjs'
 import crypto from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -178,6 +178,7 @@ export function meView(u: User) {
     id: u.id, username: u.username, nickname: u.nickname, level: u.level, xp: u.xp, xpInto: lv.into, xpNeed: lv.need,
     coins: u.coins, gems: u.gems, title: u.title, rankPoints: u.rankPoints, avatar: sanitizeAvatar(parseJson(u.avatar, {})), profile: parseJson(u.profile, {}), repWeaponId: u.repWeaponId,
     equippedWeaponId: u.equippedWeaponId, inventorySlots: u.inventorySlots, tutorialDone: u.tutorialDone,
+    googleLinked: Boolean(u.googleUid),
     settings: parseJson(u.settings, {}), isStaff: isStaff(u.role), role: u.role, adminPlay: adminPlay(u),
     stats: { totalGames: u.totalGames, wins: u.wins, losses: u.losses, draws: u.draws, battleScore: u.battleScore, weaponsCreated: u.weaponsCreated, practices: parseJson<Record<string, number>>(u.stats, {}).practices ?? 0 },
     createdAt: u.createdAt,
@@ -296,6 +297,83 @@ authRouter.post('/login', rateLimit('login', 30, 10 * 60_000), async (req, res) 
   await afterLogin(req, u.id, false)
   const fresh = await prisma.user.findUniqueOrThrow({ where: { id: u.id } })
   res.json({ user: meView(fresh) })
+})
+
+// ── 구글 로그인 ──
+async function google(idToken: string) {
+  try {
+    return await googleFromToken(idToken)
+  } catch (e) {
+    throw bad(e instanceof Error && e.message === 'TOKEN_TOO_OLD' ? '구글 로그인 시간이 지났어요. 다시 눌러 주세요.' : '구글 로그인을 확인하지 못했어요. 다시 시도해 주세요.', 'GOOGLE_FAILED')
+  }
+}
+
+/** Signs in with a linked Google account, or tells the page to make a new account. */
+authRouter.post('/google', rateLimit('login', 30, 10 * 60_000), async (req, res) => {
+  const { idToken } = parse(z.object({ idToken: z.string().max(4096) }), req.body)
+  const g = await google(idToken)
+  const u = await prisma.user.findFirst({ where: { googleUid: g.uid } })
+  if (!u || u.deletedAt) return void res.json({ needSignup: true, name: g.name.slice(0, 12) })
+  const blocked = accountBlockReason(u)
+  if (blocked) throw new HttpError(401, blocked, 'LOGIN_FAILED')
+  await createSession(req, res, u.id, 'GAME', true)
+  await afterLogin(req, u.id, false)
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: u.id } })
+  res.json({ user: meView(fresh) })
+})
+
+/** Makes a new account for a Google sign-in (only a nickname is needed). */
+authRouter.post('/google/register', rateLimit('register', 10, 3600_000), async (req, res) => {
+  const body = parse(z.object({
+    idToken: z.string().max(4096), nickname: z.string().trim(),
+    agreeTerms: z.literal(true, { message: '이용약관에 동의해 주세요.' }),
+    agreePrivacy: z.literal(true, { message: '개인정보 처리 안내에 동의해 주세요.' }),
+  }), req.body)
+  const g = await google(body.idToken)
+  const e = checkNickname(body.nickname)
+  if (e) throw bad(e)
+  if (await prisma.user.findFirst({ where: { googleUid: g.uid } })) throw bad('이미 이 구글 계정으로 만든 아이디가 있어요. 구글로 로그인해 주세요.')
+  if (await prisma.user.findUnique({ where: { nickname: body.nickname } })) throw bad('이미 사용 중인 닉네임이에요.', 'NICKNAME_TAKEN')
+  let username = ''
+  for (let i = 0; i < 10 && !username; i++) {
+    const cand = 'g' + crypto.randomBytes(5).toString('hex')
+    if (!(await prisma.user.findUnique({ where: { username: cand } }))) username = cand
+  }
+  const emailFree = g.email && !(await prisma.user.findUnique({ where: { email: g.email } }))
+  const code = recoveryCode()
+  const user = await prisma.$transaction(async (tx) => {
+    const u = await tx.user.create({
+      data: {
+        username, nickname: body.nickname, googleUid: g.uid, ...(emailFree ? { email: g.email, emailVerified: true } : {}),
+        // no password: this account signs in with Google (a password can be set later in settings)
+        passwordHash: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10), recoveryCodeHash: sha256(code),
+        settings: JSON.stringify({ bgm: 60, sfx: 80, quality: 'medium', sensitivity: 1, language: 'ko', brightness: 100, notifications: true }),
+      },
+    })
+    await tx.userItem.create({ data: { userId: u.id, itemId: 'tool_ballpoint', equipped: true } })
+    return u
+  }).catch((err) => {
+    if (String(err?.code) === 'P2002') throw bad('이미 사용 중인 닉네임이에요.')
+    throw err
+  })
+  await createSession(req, res, user.id, 'GAME', true)
+  await afterLogin(req, user.id, true)
+  const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
+  res.json({ user: meView(fresh), recoveryCode: code, username })
+})
+
+/** Links (or unlinks) a Google account to the signed-in player so they can log in with it next time. */
+authRouter.post('/google/link', requireUser, async (req, res) => {
+  const { idToken } = parse(z.object({ idToken: z.string().max(4096) }), req.body)
+  const g = await google(idToken)
+  const other = await prisma.user.findFirst({ where: { googleUid: g.uid } })
+  if (other && other.id !== req.user!.id) throw bad('이 구글 계정은 이미 다른 아이디에 연결돼 있어요.')
+  await prisma.user.update({ where: { id: req.user!.id }, data: { googleUid: g.uid } })
+  res.json({ ok: true })
+})
+authRouter.delete('/google/link', requireUser, async (req, res) => {
+  await prisma.user.update({ where: { id: req.user!.id }, data: { googleUid: null } })
+  res.json({ ok: true })
 })
 
 authRouter.post('/logout', async (req, res) => {

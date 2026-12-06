@@ -291,10 +291,10 @@ export function AdminAnalytics() {
   const [mapId, setMapId] = useState('arena')
   const heat = useQuery({ queryKey: ['admin', 'heat', mapId], queryFn: () => api.get<{ replays: number; grid: number; walk: number[]; deaths: number[] }>(`/admin/analytics/mapheat?mapId=${mapId}`) })
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-')
-  const maxH = Math.max(1, ...(hours.data?.grid.flat() ?? [0]))
+  const maxH = Math.max(1, ...(hours.data?.grid?.flat() ?? [0]))
   const Heat = ({ values, color }: { values: number[]; color: string }) => {
     const m = Math.max(1, ...values)
-    const n = heat.data!.grid
+    const n = heat.data?.grid ?? 1
     return <div className="grid aspect-square w-full max-w-xs gap-px bg-[#1d2a4a]" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>{values.map((v, i) => <span key={i} style={{ background: color, opacity: v ? 0.15 + (v / m) * 0.85 : 0.03 }} />)}</div>
   }
   return (
@@ -319,7 +319,7 @@ export function AdminAnalytics() {
         <div className="overflow-x-auto">
           <div className="grid min-w-[36rem] gap-px text-[10px]" style={{ gridTemplateColumns: '2rem repeat(24, 1fr)' }}>
             <span />{Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center text-dim">{h}</span>)}
-            {['일', '월', '화', '수', '목', '금', '토'].map((d, w) => [<span key={d} className="text-dim">{d}</span>, ...hours.data!.grid[w].map((v, h) => <span key={d + h} title={`${d} ${h}시: ${v}판`} className="h-5 rounded-sm bg-accent" style={{ opacity: v ? 0.15 + (v / maxH) * 0.85 : 0.04 }} />)])}
+            {['일', '월', '화', '수', '목', '금', '토'].map((d, w) => [<span key={d} className="text-dim">{d}</span>, ...(hours.data?.grid?.[w] ?? []).map((v, h) => <span key={d + h} title={`${d} ${h}시: ${v}판`} className="h-5 rounded-sm bg-accent" style={{ opacity: v ? 0.15 + (v / maxH) * 0.85 : 0.04 }} />)])}
           </div>
         </div>
       </Box>

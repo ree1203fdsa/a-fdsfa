@@ -228,6 +228,7 @@ function AccountTab() {
 
   return (
     <>
+      <GoogleLink />
       <Section title="🔑 비밀번호 변경">
         <PasswordField label="현재 비밀번호" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" />
         <PasswordField label="새 비밀번호" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" error={pw.next ? checkPassword(pw.next, user.username) : null} />
@@ -426,6 +427,46 @@ function EmailSection() {
           )}
         </div>
       )}
+    </Section>
+  )
+}
+
+/** 구글 계정 연결: lets this account sign in with Google too. */
+function GoogleLink() {
+  const user = useAuth((st) => st.user)!
+  const [busy, setBusy] = useState(false)
+  async function link() {
+    setBusy(true)
+    try {
+      const { googleIdToken, googleError } = await import('@/lib/firebaseLink')
+      try {
+        const t = await googleIdToken()
+        if (!t) return
+        await api.post('/auth/google/link', { idToken: t })
+        useAuth.getState().patch({ googleLinked: true })
+        toast.success('구글 계정을 연결했어요. 이제 구글로도 로그인할 수 있어요.')
+      } catch (e) {
+        const m = googleError(e) || errorMessage(e)
+        if (m) toast.error(m)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function unlink() {
+    if (!confirm('구글 계정 연결을 끊을까요? 그 뒤에는 아이디와 비밀번호로만 로그인할 수 있어요.')) return
+    try {
+      await api.del('/auth/google/link')
+      useAuth.getState().patch({ googleLinked: false })
+      toast.success('구글 계정 연결을 끊었어요.')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+  return (
+    <Section title="🔗 구글 계정 연결">
+      <p className="text-sm text-dim">{user.googleLinked ? '✅ 구글 계정이 연결돼 있어요. 로그인 화면에서 "Google로 로그인"을 누르면 바로 들어와요.' : '연결하면 로그인 화면에서 "Google로 로그인" 한 번으로 들어올 수 있어요.'}</p>
+      {user.googleLinked ? <Button variant="secondary" onClick={unlink}>연결 끊기</Button> : <Button loading={busy} onClick={link}>Google 계정 연결하기</Button>}
     </Section>
   )
 }

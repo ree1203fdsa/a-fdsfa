@@ -21,11 +21,22 @@ export function setupRealtime(io: Server) {
     socket.data.userId = user.id
     socket.data.nickname = user.nickname
     socket.data.level = user.level
+    socket.data.device = String(socket.handshake.auth?.device ?? '').slice(0, 40)
     next()
   })
 
   io.on('connection', (socket) => {
     const userId = socket.data.userId as number
+    // 한 아이디는 한 기기에서만: a newer device takes over and the older one is told why it stopped.
+    // Tabs of the same browser share a device id, so they are left alone.
+    const device = socket.data.device as string
+    void io.in('user:' + userId).fetchSockets().then((others) => {
+      for (const o of others) {
+        if (o.id === socket.id || !device || o.data.device === device) continue
+        o.emit('session:replaced')
+        o.disconnect(true)
+      }
+    })
     socket.join('user:' + userId)
     connected(userId)
     setupLobby(io, socket)

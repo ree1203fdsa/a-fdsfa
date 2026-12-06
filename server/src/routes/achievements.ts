@@ -10,7 +10,7 @@ import { grant, notify } from '../services/economy.ts'
 export const achievementsRouter = Router()
 
 /** Battle counters kept on the user (raid/paint/rank wins, kills, paint 90%). */
-export async function bumpStats(userId: number, add: Partial<Record<'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankWins' | 'practices', number>>) {
+export async function bumpStats(userId: number, add: Partial<Record<'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankWins' | 'practices' | 'themeWins', number>>) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { stats: true } })
   const s = parseJson<Record<string, number>>(u?.stats, {})
   for (const [k, v] of Object.entries(add)) if (v) s[k] = (s[k] ?? 0) + v
@@ -30,9 +30,20 @@ async function statsOf(userId: number): Promise<Record<AchStat, number>> {
   ])
   return {
     games: u.totalGames, wins: u.wins, weapons: u.weaponsCreated, rankPoints: u.rankPoints, maps, minigames, attend, themes, friends,
-    seasonTier: tierOf(season?.stars ?? 0), kills: s.kills ?? 0, raidWins: s.raidWins ?? 0, paintWins: s.paintWins ?? 0, paint90: s.paint90 ?? 0, rankWins: s.rankWins ?? 0,
+    seasonTier: tierOf(season?.stars ?? 0), kills: s.kills ?? 0, raidWins: s.raidWins ?? 0, paintWins: s.paintWins ?? 0, paint90: s.paint90 ?? 0, rankWins: s.rankWins ?? 0, themeWins: s.themeWins ?? 0, practiceBest: s.practiceBest ?? 0,
   }
 }
+
+/** 연습장 도전 순위: me and my friends by best 10-second score. */
+achievementsRouter.get('/practice-board', async (req, res) => {
+  const me = req.user!.id
+  const fr = await prisma.friendship.findMany({ where: { status: 'ACCEPTED', OR: [{ requesterId: me }, { addresseeId: me }] }, select: { requesterId: true, addresseeId: true } })
+  const ids = [me, ...fr.map((f) => (f.requesterId === me ? f.addresseeId : f.requesterId))]
+  const users = await prisma.user.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, nickname: true, stats: true } })
+  const rows = users.map((u) => ({ id: u.id, nickname: u.nickname, best: parseJson<Record<string, number>>(u.stats, {}).practiceBest ?? 0, me: u.id === me }))
+    .filter((r) => r.best > 0 || r.me).sort((a, b) => b.best - a.best).slice(0, 20)
+  res.json({ rows })
+})
 
 /** Unlocks every reached achievement (reward + notification). */
 export async function checkAchievements(userId: number) {

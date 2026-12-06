@@ -82,6 +82,8 @@ export class Battle {
   ended = false
   rule: BattleRule = 'team'
   practice = false
+  /** 연습장 10초 도전: damage dealt by one fighter until `until` (battle time) */
+  challenge: { who: string; until: number; dmg: number } | null = null
   mutator: string | null = null
   story: number | null = null
   ranked: 'pvp' | 'bot' | null = null
@@ -601,6 +603,7 @@ export class Battle {
     // 연습장: the player never goes down
     if (this.practice && !to.info.bot && to.hp <= 0) to.hp = 1
     from.damage += dmg
+    if (this.challenge && this.challenge.who === from.id && this.time <= this.challenge.until) this.challenge.dmg += dmg
     from.sp = Math.min(100, from.sp + dmg * 0.8 * from.prof.specialRate)
     to.sp = Math.min(100, to.sp + dmg * 0.4)
     this.events.push({ e: 'hit', from: from.id, to: to.id, dmg, x: to.x, y: to.y + 1.2, z: to.z, blocked, crit })

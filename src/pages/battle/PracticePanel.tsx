@@ -1,4 +1,7 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { api } from '@/lib/api'
+import { toast } from '@/stores/toast'
 import { useNavigate } from 'react-router-dom'
 import type { BattleEvent } from '@shared/battle'
 import type { WeaponType } from '@shared/constants'
@@ -17,8 +20,27 @@ export function PracticePanel({ me }: { me: string }) {
   const [last, setLast] = useState(0)
   const [best, setBest] = useState(0)
   const [, tick] = useState(0)
+  const chRef = useRef<{ startAt: number } | null>(null)
   const [done, setDone] = useState<Set<Step>>(new Set())
   const [open, setOpen] = useState(true)
+  // 10초 도전: 3-2-1, then 10 seconds of hitting; the server keeps the score
+  const qc = useQueryClient()
+  const board = useQuery({ queryKey: ['practice-board'], queryFn: () => api.get<{ rows: { id: number; nickname: string; best: number; me: boolean }[] }>('/achievements/practice-board') })
+  const [ch, setCh] = useState<{ startAt: number } | null>(null)
+  const [result, setResult] = useState<{ score: number; best: number; record: boolean } | null>(null)
+  const chDmg = useRef(0)
+  function startChallenge() {
+    setResult(null)
+    chDmg.current = 0
+    setCh({ startAt: performance.now() + 3000 })
+    getSocket().emit('practice:challenge', {}, (r: { ok: boolean; error?: string; score?: number; best?: number; record?: boolean }) => {
+      setCh(null)
+      if (!r.ok) return toast.error(r.error ?? '도전을 시작하지 못했어요.')
+      setResult({ score: r.score ?? 0, best: r.best ?? 0, record: Boolean(r.record) })
+      if (r.record) toast.success(`🎉 새 기록! ${r.score}점`)
+      void qc.invalidateQueries({ queryKey: ['practice-board'] })
+    })
+  }
   const touch = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches, [])
   const keys = resolveKeys(useAuth.getState().user?.settings.keys)
   const init = useBattle((s) => s.init)
@@ -44,6 +66,7 @@ export function PracticePanel({ me }: { me: string }) {
         hits.current.push({ t: performance.now(), dmg: e.dmg })
         setLast(e.dmg)
         setBest((b) => Math.max(b, e.dmg))
+        if (chRef.current && performance.now() >= chRef.current.startAt) chDmg.current += e.dmg
       }
     })
     const t = setInterval(() => tick((n) => n + 1), 250)
@@ -63,7 +86,10 @@ export function PracticePanel({ me }: { me: string }) {
     if (got.some((g) => !done.has(g))) setDone((d) => new Set([...d, ...got]))
   }, [snap, me, done])
 
+  chRef.current = ch
   const now = performance.now()
+  const chLeft = ch ? Math.ceil((ch.startAt - now) / 1000) : 0
+  const chTime = ch && chLeft <= 0 ? Math.max(0, 10 - Math.floor((now - ch.startAt) / 1000)) : null
   hits.current = hits.current.filter((h) => now - h.t < 5000)
   const recent = hits.current.reduce((s, h) => s + h.dmg, 0)
   const all = done.size >= steps.length
@@ -100,6 +126,20 @@ export function PracticePanel({ me }: { me: string }) {
           )}
         </>
       )}
+      <div className="mt-1.5 rounded-lg bg-black/30 p-1.5">
+        <p className="font-bold text-[#ffd23f]">⏱️ 10초 도전 <span className="text-[10px] font-normal text-dim">10초 동안 최대한 세게!</span></p>
+        {ch ? (
+          <p className="text-center font-display text-2xl">{chLeft > 0 ? `${chLeft}...` : <>{chTime}초 · <span className="text-[#ff6b7c]">{chDmg.current}</span></>}</p>
+        ) : (
+          <button className="pointer-events-auto mt-1 w-full rounded-md bg-[#ff6b7c] py-1 font-bold text-white" onClick={startChallenge}>{result ? '다시 도전' : '도전 시작'}</button>
+        )}
+        {result && !ch && <p className="mt-1 text-center">{result.record ? '🎉 새 기록 ' : ''}<b className="font-num">{result.score}</b>점 · 최고 {result.best}</p>}
+        {!!board.data?.rows.length && (
+          <ol className="mt-1 space-y-0.5 text-[11px]">
+            {board.data.rows.slice(0, 5).map((r, i) => <li key={r.id} className={r.me ? 'font-bold text-[#ffd23f]' : ''}>{i + 1}. {r.nickname} <span className="float-right font-num">{r.best}</span></li>)}
+          </ol>
+        )}
+      </div>
       <div className="mt-1.5 grid grid-cols-3 gap-1 text-center">
         <span><span className="block text-[10px] text-dim">방금</span><b className="font-num">{last}</b></span>
         <span><span className="block text-[10px] text-dim">최고</span><b className="font-num">{best}</b></span>

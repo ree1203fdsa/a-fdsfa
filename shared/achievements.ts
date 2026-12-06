@@ -1,5 +1,5 @@
 /** 업적·칭호: goals that unlock a title (shown next to the name) and a coin reward. */
-export type AchStat = 'games' | 'wins' | 'weapons' | 'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankPoints' | 'maps' | 'minigames' | 'attend' | 'themes' | 'seasonTier' | 'friends' | 'rankWins'
+export type AchStat = 'games' | 'wins' | 'weapons' | 'kills' | 'raidWins' | 'paintWins' | 'paint90' | 'rankPoints' | 'maps' | 'minigames' | 'attend' | 'themes' | 'seasonTier' | 'friends' | 'rankWins' | 'themeWins' | 'practiceBest'
 export interface Achievement { id: string; emoji: string; name: string; desc: string; stat: AchStat; goal: number; title: string; coins: number }
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -22,5 +22,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'attend_30', emoji: '📅', name: '개근상', desc: '출석 체크 30번', stat: 'attend', goal: 30, title: '개근상', coins: 1000 },
   { id: 'theme_10', emoji: '🍭', name: '주제 마스터', desc: '오늘의 주제로 10번 그려요', stat: 'themes', goal: 10, title: '주제 마스터', coins: 800 },
   { id: 'season_30', emoji: '🌟', name: '시즌 정복', desc: '시즌 패스 30단계', stat: 'seasonTier', goal: 30, title: '시즌 정복자', coins: 2000 },
+  { id: 'theme_win', emoji: '👑', name: '오늘의 화가', desc: '오늘의 주제 전시관에서 하루 1위를 해요', stat: 'themeWins', goal: 1, title: '오늘의 화가', coins: 500 },
+  { id: 'practice_300', emoji: '🎯', name: '연습장 강타', desc: '연습장 도전에서 300점 넘기기', stat: 'practiceBest', goal: 300, title: '연습벌레', coins: 300 },
   { id: 'friends_5', emoji: '👫', name: '친구 부자', desc: '친구 5명 사귀기', stat: 'friends', goal: 5, title: '인싸', coins: 300 },
 ]

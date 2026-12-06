@@ -22,3 +22,15 @@ export async function verifiedEmailFromToken(idToken: string): Promise<string> {
   if (Date.now() / 1000 - authTime > 15 * 60) throw new Error('TOKEN_TOO_OLD')
   return email
 }
+
+/** Checks a Firebase ID token from a Google sign-in and returns the Google account (uid, email, name). */
+export async function googleFromToken(idToken: string): Promise<{ uid: string; email: string | null; name: string }> {
+  const projectId = FIREBASE_CONFIG.projectId
+  const { payload } = await jwtVerify(idToken, JWKS, { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId, algorithms: ['RS256'] })
+  const fb = payload.firebase as { sign_in_provider?: string } | undefined
+  if (fb?.sign_in_provider !== 'google.com' || typeof payload.sub !== 'string') throw new Error('NOT_GOOGLE')
+  const authTime = typeof payload.auth_time === 'number' ? payload.auth_time : 0
+  if (Date.now() / 1000 - authTime > 10 * 60) throw new Error('TOKEN_TOO_OLD')
+  const email = typeof payload.email === 'string' && payload.email_verified === true ? payload.email.trim().toLowerCase() : null
+  return { uid: payload.sub, email, name: typeof payload.name === 'string' ? payload.name : '' }
+}

@@ -24,7 +24,7 @@ function ThemeHeader({ d, onMap, onDraw, onOpen }: { d: ThemeData; onMap: () => 
         <span className="text-5xl">{d.theme!.emoji}</span>
         <div className="min-w-0 flex-1">
           <p className="font-display text-xl">오늘의 주제: {d.theme!.word}</p>
-          <p className="text-xs text-dim">{d.theme!.hint} · ❤️ 좋아요가 곧 투표예요. 내일 1위가 전시관 맨 위에 걸려요.</p>
+          <p className="text-xs text-dim">{d.theme!.hint} · ❤️ 좋아요가 곧 투표예요. 하루 1위는 다음 날 🪙500 · 💎5 · 칭호 「오늘의 화가」를 받아요!</p>
         </div>
         <button onClick={onDraw} className="gloss shrink-0 rounded-xl bg-gradient-to-b from-[#ffe25a] to-[#f0a400] px-3 py-2 text-sm font-bold text-ink">🖌️ 그리러 가기</button>
       </div>

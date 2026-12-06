@@ -12,6 +12,7 @@ export function SystemOverlays() {
   const { pathname } = useLocation()
   const [maint, setMaint] = useState<{ message: string } | null>(null)
   const [alerts, setAlerts] = useState<Alert[]>([])
+  const [replaced, setReplaced] = useState(false)
 
   useEffect(() => {
     const check = () => fetch('/api/status').then((r) => r.json()).then((j: { maintenance: { message: string } | null }) => setMaint(j.maintenance)).catch(() => {})
@@ -33,11 +34,14 @@ export function SystemOverlays() {
       sfx.error()
       setAlerts((x) => [...x.slice(-2), a])
     }
+    const onReplaced = () => setReplaced(true)
     s.on('maintenance', onMaint)
     s.on('admin:alert', onAlert)
+    s.on('session:replaced', onReplaced)
     return () => {
       s.off('maintenance', onMaint)
       s.off('admin:alert', onAlert)
+      s.off('session:replaced', onReplaced)
     }
   }, [user])
 
@@ -59,6 +63,17 @@ export function SystemOverlays() {
       )}
       {maint && staff && !pathname.startsWith('/admin') && (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-[80] bg-[#ff9f1c] py-1 text-center text-xs font-bold text-[#2a1a00]">🛠️ 점검 모드 중 · 운영진이라 들어와 있어요</div>
+      )}
+      {replaced && (
+        <div className="fixed inset-0 z-[96] grid place-items-center bg-[linear-gradient(#2f63f0,#5470e0)] p-6 text-center text-white">
+          <div className="max-w-md rounded-[1.75rem] border-2 border-[#ffd23f]/70 bg-[#121a3d]/90 p-8 shadow-2xl">
+            <p className="text-6xl">📱</p>
+            <h1 className="mt-3 font-display text-3xl">다른 기기에서 접속했어요</h1>
+            <p className="mt-3 text-white/90">같은 아이디로 다른 기기에서 게임을 열어서, 여기는 잠시 멈췄어요. 한 아이디는 한 기기에서만 플레이할 수 있어요.</p>
+            <button onClick={() => { setReplaced(false); getSocket().connect() }} className="mt-6 rounded-2xl border-2 border-[#8fd3ff] bg-gradient-to-b from-[#4fb8ff] to-[#1565e0] px-6 py-3 font-display text-lg">여기서 계속하기</button>
+            <p className="mt-2 text-xs text-white/60">누르면 다른 기기 쪽이 멈춰요.</p>
+          </div>
+        </div>
       )}
       {top && (
         <div className="fixed inset-0 z-[95] grid place-items-center bg-black/60 p-6" onClick={() => setAlerts((x) => x.slice(0, -1))}>

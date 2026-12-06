@@ -59,3 +59,50 @@ export function linkError(e: unknown) {
   if (code.includes('operation-not-allowed')) return 'Firebase에서 이메일 링크 로그인이 아직 켜지지 않았어요. 운영진에게 알려 주세요.'
   return e instanceof Error ? e.message : '알 수 없는 오류가 생겼어요.'
 }
+
+/**
+ * 구글 로그인: opens Google's sign-in and returns a short-lived ID token for our server.
+ * Popups don't work inside the Android app, so there (or when a popup is blocked) it uses a full-page redirect;
+ * the login page then picks the result up with googleRedirectToken().
+ */
+export async function googleIdToken(): Promise<string | null> {
+  const { au, a } = await auth()
+  const provider = new a.GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  const native = Boolean((window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.())
+  if (native) {
+    await a.signInWithRedirect(au, provider)
+    return null
+  }
+  try {
+    const cred = await a.signInWithPopup(au, provider)
+    const token = await cred.user.getIdToken()
+    await a.signOut(au)
+    return token
+  } catch (e) {
+    const code = (e as { code?: string })?.code ?? ''
+    if (code.includes('popup-blocked') || code.includes('operation-not-supported')) {
+      await a.signInWithRedirect(au, provider)
+      return null
+    }
+    throw e
+  }
+}
+
+/** After a redirect sign-in: the token, or null when the page wasn't opened by one. */
+export async function googleRedirectToken(): Promise<string | null> {
+  const { au, a } = await auth()
+  const r = await a.getRedirectResult(au)
+  if (!r) return null
+  const token = await r.user.getIdToken()
+  await a.signOut(au)
+  return token
+}
+
+export function googleError(e: unknown) {
+  const code = (e as { code?: string })?.code ?? ''
+  if (code.includes('popup-closed') || code.includes('cancelled-popup')) return ''
+  if (code.includes('operation-not-allowed')) return 'Firebase에서 구글 로그인이 아직 켜지지 않았어요. 운영진에게 알려 주세요.'
+  if (code.includes('unauthorized-domain')) return '이 사이트 주소가 Firebase에 등록되지 않았어요. 운영진에게 알려 주세요.'
+  return linkError(e)
+}

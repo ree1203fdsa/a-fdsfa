@@ -65,7 +65,7 @@ export function RankPanel() {
             <Button variant="secondary" onClick={cancel}>그만 찾기</Button>
           </div>
         ) : <Button size="xl" className="w-full" onClick={search}>🏆 빠른 대전 시작</Button>}
-        <p className="text-xs text-dim">1대1 · 이기면 +30, 지면 -18 (브론즈는 더 많이 오르고 덜 내려가요)</p>
+        <p className="text-xs text-dim">1대1 · 이기면 +30, 지면 -18 (브론즈는 더 많이 오르고 덜 내려가요) · <b className="text-bad">중간에 나가면 진 것으로 처리돼요</b></p>
       </section>
       <section className="panel cut-lg p-4">
         <h3 className="mb-2 font-display text-lg">티어</h3>

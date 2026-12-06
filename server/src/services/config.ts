@@ -74,6 +74,7 @@ export const live = {
   load: { maxBattles: 40 },
   seasonClosed: [] as string[],
   guildWarDone: [] as string[],
+  themeWinDone: [] as string[],
 }
 
 export const FEATURE_OFF_MSG = '지금은 잠시 쉬고 있는 기능이에요. 조금 뒤에 다시 와 주세요!'
